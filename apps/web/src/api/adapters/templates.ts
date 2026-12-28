@@ -44,8 +44,66 @@ type ParsedWorkspacePreview = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function parseWorkspacePreviewFromContent(content: unknown): ParsedWorkspacePreview {
-  const fallback: ParsedWorkspacePreview = {
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  isRecord(value) ? value : null;
+
+const isNonEmpty = (value: string): boolean => value.length > 0;
+const hasDocumentTitle = (doc: { title: string }): boolean => doc.title.length > 0;
+
+function trimmedString(source: Record<string, unknown>, key: string): string {
+  const value = source[key];
+  if (typeof value !== "string") return "";
+  return value.trim();
+}
+
+function parseNamedList(source: unknown): string[] {
+  if (!Array.isArray(source)) return [];
+  return source
+    .filter(isRecord)
+    .map((entry) => trimmedString(entry, "name"))
+    .filter(isNonEmpty);
+}
+
+function parseDocumentEntry(entry: Record<string, unknown>): { title: string; folder: string } {
+  return {
+    title: trimmedString(entry, "title"),
+    folder: trimmedString(entry, "folderKey"),
+  };
+}
+
+function parseDocumentList(source: unknown): { title: string; folder: string }[] {
+  if (!Array.isArray(source)) return [];
+  return source.filter(isRecord).map(parseDocumentEntry).filter(hasDocumentTitle);
+}
+
+function parseRoleLabel(
+  roleLabels: Record<string, unknown> | null,
+  key: string,
+  fallback: string,
+): string {
+  if (!roleLabels) return fallback;
+  const value = trimmedString(roleLabels, key);
+  if (value.length === 0) return fallback;
+  return value;
+}
+
+function parseSubmissionWorkflowEnabled(
+  workspaceSettings: Record<string, unknown> | null,
+): boolean {
+  if (!workspaceSettings) return false;
+  return workspaceSettings.submissionWorkflowEnabled === true;
+}
+
+function getWorkspaceRecord(content: unknown): Record<string, unknown> | null {
+  const root = asRecord(content);
+  if (!root) return null;
+  const structure = asRecord(root.structure);
+  if (!structure) return null;
+  return asRecord(structure.workspace);
+}
+
+function emptyWorkspacePreview(): ParsedWorkspacePreview {
+  return {
     folders: [],
     documents: [],
     taskColumns: [],
@@ -53,63 +111,24 @@ function parseWorkspacePreviewFromContent(content: unknown): ParsedWorkspacePrev
     roleLabel: "MEMBER",
     ownerRoleLabel: "Owner",
   };
-  if (!isRecord(content)) return fallback;
+}
 
-  const structure = isRecord(content.structure) ? content.structure : null;
-  const workspace = structure && isRecord(structure.workspace) ? structure.workspace : null;
-  if (!workspace) return fallback;
+function parseWorkspacePreviewFromContent(content: unknown): ParsedWorkspacePreview {
+  const workspace = getWorkspaceRecord(content);
+  if (!workspace) return emptyWorkspacePreview();
 
-  const folders = Array.isArray(workspace.folders)
-    ? workspace.folders
-        .filter(isRecord)
-        .map((folder) => (typeof folder.name === "string" ? folder.name.trim() : ""))
-        .filter((name) => name.length > 0)
-    : [];
-
-  const documents = Array.isArray(workspace.documents)
-    ? workspace.documents
-        .filter(isRecord)
-        .map((doc) => ({
-          title: typeof doc.title === "string" ? doc.title.trim() : "",
-          folder: typeof doc.folderKey === "string" ? doc.folderKey.trim() : "",
-        }))
-        .filter((doc) => doc.title.length > 0)
-    : [];
-
-  const taskBoard = isRecord(workspace.taskBoard) ? workspace.taskBoard : null;
-  const taskColumnsSource = taskBoard && Array.isArray(taskBoard.columns) ? taskBoard.columns : [];
-  const taskColumns = taskColumnsSource
-    .filter(isRecord)
-    .map((column) => (typeof column.name === "string" ? column.name.trim() : ""))
-    .filter((name) => name.length > 0);
-
-  const defaults = isRecord(workspace.defaults) ? workspace.defaults : null;
-  const roleLabels = defaults && isRecord(defaults.roleLabels) ? defaults.roleLabels : null;
-  const workspaceSettings =
-    defaults && isRecord(defaults.workspaceSettings) ? defaults.workspaceSettings : null;
-
-  const roleLabel =
-    roleLabels && typeof roleLabels.MEMBER === "string" && roleLabels.MEMBER.trim().length > 0
-      ? roleLabels.MEMBER.trim()
-      : "MEMBER";
-
-  const ownerRoleLabel =
-    roleLabels && typeof roleLabels.OWNER === "string" && roleLabels.OWNER.trim().length > 0
-      ? roleLabels.OWNER.trim()
-      : "Owner";
-
-  const submissionWorkflowEnabled =
-    workspaceSettings && typeof workspaceSettings.submissionWorkflowEnabled === "boolean"
-      ? workspaceSettings.submissionWorkflowEnabled
-      : false;
+  const taskBoard = asRecord(workspace.taskBoard);
+  const defaults = asRecord(workspace.defaults);
+  const roleLabels = defaults ? asRecord(defaults.roleLabels) : null;
+  const workspaceSettings = defaults ? asRecord(defaults.workspaceSettings) : null;
 
   return {
-    folders,
-    documents,
-    taskColumns,
-    submissionWorkflowEnabled,
-    roleLabel,
-    ownerRoleLabel,
+    folders: parseNamedList(workspace.folders),
+    documents: parseDocumentList(workspace.documents),
+    taskColumns: parseNamedList(taskBoard ? taskBoard.columns : undefined),
+    submissionWorkflowEnabled: parseSubmissionWorkflowEnabled(workspaceSettings),
+    roleLabel: parseRoleLabel(roleLabels, "MEMBER", "MEMBER"),
+    ownerRoleLabel: parseRoleLabel(roleLabels, "OWNER", "Owner"),
   };
 }
 

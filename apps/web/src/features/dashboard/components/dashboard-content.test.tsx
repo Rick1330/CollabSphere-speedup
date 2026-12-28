@@ -24,6 +24,8 @@ vi.mock("@/api/adapters/invitations", () => ({
   acceptMyPendingInvitation: vi.fn(),
 }));
 
+type DashboardRole = "OWNER" | "MEMBER" | "VIEWER";
+
 const makeSummary = (
   overrides: Partial<DashboardWorkspaceSummary> = {},
 ): DashboardWorkspaceSummary => ({
@@ -41,7 +43,7 @@ const makeSummary = (
   ...overrides,
 });
 
-const signInAs = (role: "OWNER" | "MEMBER" | "VIEWER") => {
+const signInAs = (role: DashboardRole) => {
   authSession.signIn("u-1", {
     user: {
       id: "u-1",
@@ -54,52 +56,100 @@ const signInAs = (role: "OWNER" | "MEMBER" | "VIEWER") => {
   });
 };
 
-const renderDashboard = async () => {
+const renderDashboardTree = (strict = false) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  let result: ReturnType<typeof render> | undefined;
+  const tree = (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <DashboardContent user={{ fullName: "Jane Doe" }} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+};
+
+interface RenderDashboardOptions {
+  role?: DashboardRole;
+  workspaces?: DashboardWorkspaceSummary[];
+  workspacesError?: Error;
+}
+
+const renderDashboard = async ({
+  role = "OWNER",
+  workspaces = [],
+  workspacesError,
+}: RenderDashboardOptions = {}) => {
+  signInAs(role);
+  if (workspacesError) {
+    vi.mocked(getDashboardWorkspaces).mockRejectedValue(workspacesError);
+  } else {
+    vi.mocked(getDashboardWorkspaces).mockResolvedValue(workspaces);
+  }
+  let result!: ReturnType<typeof render>;
   // Render and flush the initial adapter promises inside one async act so the
   // async state updates settle without act() warnings.
   await act(async () => {
-    result = render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter>
-          <DashboardContent user={{ fullName: "Jane Doe" }} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    result = renderDashboardTree();
     await Promise.resolve();
     await Promise.resolve();
   });
-  return result!;
+  return result;
 };
 
 const linkHrefs = () =>
   screen.getAllByRole("link").map((el) => el.getAttribute("href"));
 
+const QUICK_ACTIONS: Array<[name: string, href: string]> = [
+  ["New workspace", "/workspaces/new"],
+  ["Workspaces", "/workspaces"],
+  ["Notifications", "/notifications"],
+  ["Settings", "/settings"],
+];
+
+const expectQuickActionLinks = async (canCreateWorkspace: boolean) => {
+  const nav = await screen.findByRole("navigation", { name: "Quick actions" });
+  for (const [name, href] of QUICK_ACTIONS) {
+    if (!canCreateWorkspace && name === "New workspace") {
+      expect(
+        within(nav).queryByRole("link", { name }),
+      ).not.toBeInTheDocument();
+    } else {
+      expect(within(nav).getByRole("link", { name })).toHaveAttribute(
+        "href",
+        href,
+      );
+    }
+  }
+  expect(within(nav).getAllByRole("link")).toHaveLength(
+    canCreateWorkspace ? 4 : 3,
+  );
+};
+
+beforeEach(() => {
+  authSession.signOut();
+  vi.mocked(getDashboardWorkspaces).mockReset();
+  vi.mocked(getDashboardTasks).mockReset().mockResolvedValue([]);
+  vi.mocked(getDashboardActivity).mockReset().mockResolvedValue([]);
+  vi.mocked(fetchMyPendingInvitations).mockReset().mockResolvedValue([]);
+});
+
+afterEach(() => {
+  // Unmount before signing out so useSyncExternalStore updates happen outside
+  // a mounted tree (avoids act warnings on the auth session listener).
+  cleanup();
+  authSession.signOut();
+});
+
 describe("DashboardContent — Get started checklist", () => {
-  beforeEach(() => {
-    authSession.signOut();
-    vi.mocked(getDashboardWorkspaces).mockReset();
-    vi.mocked(getDashboardTasks).mockReset().mockResolvedValue([]);
-    vi.mocked(getDashboardActivity).mockReset().mockResolvedValue([]);
-    vi.mocked(fetchMyPendingInvitations).mockReset().mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    // Unmount before signing out so useSyncExternalStore updates happen outside
-    // a mounted tree (avoids act warnings on the auth session listener).
-    cleanup();
-    authSession.signOut();
-  });
-
   it("shows 4 steps with pending CTAs for a fresh workspace owned by an OWNER", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "OWNER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "OWNER",
+      workspaces: [
+        makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "OWNER" }),
+      ],
+    });
 
     const checklist = await screen.findByRole("region", { name: "Get started" });
     expect(
@@ -137,11 +187,12 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("omits the invite step for a MEMBER-role user on a fresh single-member workspace", async () => {
-    signInAs("MEMBER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "MEMBER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "MEMBER",
+      workspaces: [
+        makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "MEMBER" }),
+      ],
+    });
 
     const checklist = await screen.findByRole("region", { name: "Get started" });
     expect(within(checklist).getByText("1 of 3 done")).toBeInTheDocument();
@@ -163,11 +214,12 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("does not render the checklist for a read-only viewer with an empty workspace", async () => {
-    signInAs("VIEWER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "VIEWER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "VIEWER",
+      workspaces: [
+        makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "VIEWER" }),
+      ],
+    });
 
     expect(await screen.findByRole("link", { name: /Alpha Team/ })).toBeInTheDocument();
     expect(
@@ -187,11 +239,12 @@ describe("DashboardContent — Get started checklist", () => {
     // Divergence: session default role is MEMBER (not read-only), but the
     // workspace summary reports VIEWER. No step is actionable and none beyond
     // the workspace step is done, so the checklist must not appear.
-    signInAs("MEMBER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "VIEWER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "MEMBER",
+      workspaces: [
+        makeSummary({ docs: 0, tasks: 0, memberCount: 1, role: "VIEWER" }),
+      ],
+    });
 
     expect(
       await screen.findByRole("link", { name: /Alpha Team/ }),
@@ -206,11 +259,12 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("shows the invite step as done (4 items) for a MEMBER-role user with teammates", async () => {
-    signInAs("MEMBER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 0, tasks: 0, memberCount: 2, role: "MEMBER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "MEMBER",
+      workspaces: [
+        makeSummary({ docs: 0, tasks: 0, memberCount: 2, role: "MEMBER" }),
+      ],
+    });
 
     const checklist = await screen.findByRole("region", { name: "Get started" });
     expect(within(checklist).getByText("2 of 4 done")).toBeInTheDocument();
@@ -234,11 +288,12 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("does not render the checklist when the primary workspace has completed every step", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 2, tasks: 3, memberCount: 2, role: "OWNER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "OWNER",
+      workspaces: [
+        makeSummary({ docs: 2, tasks: 3, memberCount: 2, role: "OWNER" }),
+      ],
+    });
 
     expect(await screen.findByRole("link", { name: /Alpha Team/ })).toHaveAttribute(
       "href",
@@ -252,11 +307,12 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("hides the checklist for a read-only viewer whose included steps are complete", async () => {
-    signInAs("VIEWER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ docs: 1, tasks: 1, memberCount: 1, role: "VIEWER" }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "VIEWER",
+      workspaces: [
+        makeSummary({ docs: 1, tasks: 1, memberCount: 1, role: "VIEWER" }),
+      ],
+    });
 
     expect(await screen.findByRole("link", { name: /Alpha Team/ })).toBeInTheDocument();
     expect(
@@ -265,9 +321,7 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("shows the empty workspace state and no checklist when there are no workspaces", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([]);
-    await renderDashboard();
+    await renderDashboard({ role: "OWNER", workspaces: [] });
 
     expect(
       await screen.findByText("You haven't joined any workspaces yet."),
@@ -278,9 +332,10 @@ describe("DashboardContent — Get started checklist", () => {
   });
 
   it("shows the workspaces error state and no checklist when loading fails", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockRejectedValue(new Error("boom"));
-    await renderDashboard();
+    await renderDashboard({
+      role: "OWNER",
+      workspacesError: new Error("boom"),
+    });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't load workspaces",
@@ -292,77 +347,33 @@ describe("DashboardContent — Get started checklist", () => {
 });
 
 describe("DashboardContent — Quick actions and KPI band", () => {
-  beforeEach(() => {
-    authSession.signOut();
-    vi.mocked(getDashboardWorkspaces).mockReset();
-    vi.mocked(getDashboardTasks).mockReset().mockResolvedValue([]);
-    vi.mocked(getDashboardActivity).mockReset().mockResolvedValue([]);
-    vi.mocked(fetchMyPendingInvitations).mockReset().mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    cleanup();
-    authSession.signOut();
-  });
-
   it("renders quick action links with correct hrefs for a user who can create workspaces", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([makeSummary()]);
-    await renderDashboard();
+    await renderDashboard({ role: "OWNER", workspaces: [makeSummary()] });
 
-    const nav = await screen.findByRole("navigation", { name: "Quick actions" });
-    expect(within(nav).getByRole("link", { name: "New workspace" })).toHaveAttribute(
-      "href",
-      "/workspaces/new",
-    );
-    expect(within(nav).getByRole("link", { name: "Workspaces" })).toHaveAttribute(
-      "href",
-      "/workspaces",
-    );
-    expect(within(nav).getByRole("link", { name: "Notifications" })).toHaveAttribute(
-      "href",
-      "/notifications",
-    );
-    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute(
-      "href",
-      "/settings",
-    );
-    expect(within(nav).getAllByRole("link")).toHaveLength(4);
+    await expectQuickActionLinks(true);
   });
 
   it("omits New workspace from quick actions for a read-only viewer", async () => {
-    signInAs("VIEWER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ role: "VIEWER" }),
-    ]);
-    await renderDashboard();
-
-    const nav = await screen.findByRole("navigation", { name: "Quick actions" });
+    await renderDashboard({
+      role: "VIEWER",
+      workspaces: [makeSummary({ role: "VIEWER" })],
+    });
+    // Viewer's workspace card is rendered, but create shortcut is omitted;
+    // link counts and remaining hrefs are asserted by the helper.
     expect(
-      within(nav).queryByRole("link", { name: "New workspace" }),
-    ).not.toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Workspaces" })).toHaveAttribute(
-      "href",
-      "/workspaces",
-    );
-    expect(within(nav).getByRole("link", { name: "Notifications" })).toHaveAttribute(
-      "href",
-      "/notifications",
-    );
-    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute(
-      "href",
-      "/settings",
-    );
-    expect(within(nav).getAllByRole("link")).toHaveLength(3);
+      await screen.findByRole("link", { name: /Alpha Team/ }),
+    ).toBeInTheDocument();
+    await expectQuickActionLinks(false);
   });
 
   it("renders the KPI band with summed counts once workspaces load", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({ id: "ws-1", name: "Alpha Team", docs: 4, tasks: 2, memberCount: 3 }),
-      makeSummary({ id: "ws-2", name: "Beta Team", docs: 1, tasks: 5, memberCount: 2 }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "OWNER",
+      workspaces: [
+        makeSummary({ id: "ws-1", name: "Alpha Team", docs: 4, tasks: 2, memberCount: 3 }),
+        makeSummary({ id: "ws-2", name: "Beta Team", docs: 1, tasks: 5, memberCount: 2 }),
+      ],
+    });
 
     const band = await screen.findByRole("region", { name: "Workspace overview" });
     expect(band).not.toHaveAttribute("aria-busy", "true");
@@ -375,17 +386,18 @@ describe("DashboardContent — Quick actions and KPI band", () => {
   });
 
   it("suppresses the checklist when the primary workspace is archived", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({
-        docs: 0,
-        tasks: 0,
-        memberCount: 1,
-        role: "OWNER",
-        status: "archived",
-      }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "OWNER",
+      workspaces: [
+        makeSummary({
+          docs: 0,
+          tasks: 0,
+          memberCount: 1,
+          role: "OWNER",
+          status: "archived",
+        }),
+      ],
+    });
 
     expect(
       await screen.findByRole("link", { name: /Alpha Team/ }),
@@ -401,17 +413,18 @@ describe("DashboardContent — Quick actions and KPI band", () => {
   });
 
   it("shows the checklist when the primary workspace is explicitly active", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([
-      makeSummary({
-        docs: 0,
-        tasks: 0,
-        memberCount: 1,
-        role: "OWNER",
-        status: "active",
-      }),
-    ]);
-    await renderDashboard();
+    await renderDashboard({
+      role: "OWNER",
+      workspaces: [
+        makeSummary({
+          docs: 0,
+          tasks: 0,
+          memberCount: 1,
+          role: "OWNER",
+          status: "active",
+        }),
+      ],
+    });
 
     expect(
       await screen.findByRole("region", { name: "Get started" }),
@@ -434,18 +447,7 @@ describe("DashboardContent — Quick actions and KPI band", () => {
         }),
       );
 
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <StrictMode>
-        <QueryClientProvider client={client}>
-          <MemoryRouter>
-            <DashboardContent user={{ fullName: "Jane Doe" }} />
-          </MemoryRouter>
-        </QueryClientProvider>
-      </StrictMode>,
-    );
+    renderDashboardTree(true);
 
     await waitFor(() => expect(getDashboardWorkspaces).toHaveBeenCalledTimes(2));
 
@@ -470,9 +472,7 @@ describe("DashboardContent — Quick actions and KPI band", () => {
   });
 
   it("omits the KPI band when there are no workspaces", async () => {
-    signInAs("OWNER");
-    vi.mocked(getDashboardWorkspaces).mockResolvedValue([]);
-    await renderDashboard();
+    await renderDashboard({ role: "OWNER", workspaces: [] });
 
     expect(
       await screen.findByText("You haven't joined any workspaces yet."),

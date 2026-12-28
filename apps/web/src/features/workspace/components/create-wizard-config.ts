@@ -130,31 +130,62 @@ type GraphemeSegmenterCtor = new (
   options?: { granularity: "grapheme" },
 ) => GraphemeSegmenter;
 
-const isRegionalIndicator = (codePoint: number) =>
-  codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
+function isRegionalIndicator(codePoint: number): boolean {
+  if (codePoint < 0x1f1e6) return false;
+  return codePoint <= 0x1f1ff;
+}
 
 // Variation selectors, skin-tone modifiers, and the keycap mark attach to a base.
-const isClusterExtender = (codePoint: number) =>
-  codePoint === 0xfe0f ||
-  codePoint === 0xfe0e ||
-  (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) ||
-  codePoint === 0x20e3;
+function isClusterExtender(codePoint: number): boolean {
+  if (codePoint === 0xfe0f) return true;
+  if (codePoint === 0xfe0e) return true;
+  if (codePoint === 0x20e3) return true;
+  if (codePoint < 0x1f3fb) return false;
+  return codePoint <= 0x1f3ff;
+}
 
 const codePointAt = (unit: string): number => unit.codePointAt(0) ?? 0;
+
+function findLastBaseIndex(units: string[]): number {
+  let index = units.length - 1;
+  while (index > 0) {
+    if (!isClusterExtender(codePointAt(units[index]))) return index;
+    index -= 1;
+  }
+  return index;
+}
+
+function isFlagPairAt(units: string[], index: number): boolean {
+  if (index <= 0) return false;
+  const current = codePointAt(units[index]);
+  if (!isRegionalIndicator(current)) return false;
+  return isRegionalIndicator(codePointAt(units[index - 1]));
+}
+
+function findZwjComponentStart(units: string[], index: number): number {
+  let start = index - 2;
+  while (start > 0) {
+    if (!isClusterExtender(codePointAt(units[start]))) break;
+    start -= 1;
+  }
+  return start;
+}
+
+function expandZwjChain(units: string[], startIndex: number): number {
+  let index = startIndex;
+  while (index >= 2) {
+    if (units[index - 1] !== "\u200D") break;
+    index = findZwjComponentStart(units, index);
+  }
+  return index;
+}
 
 /** Code-point fallback that keeps extenders, ZWJ sequences, and flag pairs intact. */
 function lastGraphemeClusterFallback(trimmed: string): string {
   const units = Array.from(trimmed);
-  let index = units.length - 1;
-  while (index > 0 && isClusterExtender(codePointAt(units[index]))) index -= 1;
-  if (index > 0 && isRegionalIndicator(codePointAt(units[index])) && isRegionalIndicator(codePointAt(units[index - 1]))) {
-    index -= 1;
-  }
-  while (index >= 2 && units[index - 1] === "\u200D") {
-    let start = index - 2;
-    while (start > 0 && isClusterExtender(codePointAt(units[start]))) start -= 1;
-    index = start;
-  }
+  let index = findLastBaseIndex(units);
+  if (isFlagPairAt(units, index)) index -= 1;
+  index = expandZwjChain(units, index);
   return units.slice(index).join("");
 }
 
@@ -196,27 +227,40 @@ export function pluralize(count: number, singular: string, plural = `${singular}
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+const CREATE_ERROR_MESSAGES = new Map<string, string>([
+  [
+    "WORKSPACE_LIMIT_REACHED",
+    "You've reached the limit of 20 workspaces. Archive or leave one before creating another.",
+  ],
+  [
+    "WORKSPACE_NAME_CONFLICT",
+    "You already have a workspace with this name. Pick a different name or open the existing one from Workspaces.",
+  ],
+  [
+    "TEMPLATE_NOT_FOUND",
+    "That template is no longer available. Go back and choose another template.",
+  ],
+  [
+    "TEMPLATE_CATEGORY_MISMATCH",
+    "That template doesn't match the selected workspace type. Go back and choose another template.",
+  ],
+  [
+    "TEMPLATE_INVALID",
+    "That template couldn't be applied. Choose a different template or start from a blank workspace.",
+  ],
+  ["IDEMPOTENCY_CONFLICT", "That request collided with an earlier one. Please try again."],
+]);
+
+const CREATE_SERVER_ERROR_MESSAGE =
+  "The server couldn't create the workspace. Your details are safe — try again in a moment.";
+const CREATE_FALLBACK_MESSAGE = "We couldn't create the workspace. Please try again.";
+
 export function describeCreateError(error: unknown): string {
-  if (error instanceof ApiError) {
-    switch (error.code) {
-      case "WORKSPACE_LIMIT_REACHED":
-        return "You've reached the limit of 20 workspaces. Archive or leave one before creating another.";
-      case "WORKSPACE_NAME_CONFLICT":
-        return "You already have a workspace with this name. Pick a different name or open the existing one from Workspaces.";
-      case "TEMPLATE_NOT_FOUND":
-        return "That template is no longer available. Go back and choose another template.";
-      case "TEMPLATE_CATEGORY_MISMATCH":
-        return "That template doesn't match the selected workspace type. Go back and choose another template.";
-      case "TEMPLATE_INVALID":
-        return "That template couldn't be applied. Choose a different template or start from a blank workspace.";
-      case "IDEMPOTENCY_CONFLICT":
-        return "That request collided with an earlier one. Please try again.";
-      default:
-        break;
-    }
-    if (error.status >= 500) {
-      return "The server couldn't create the workspace. Your details are safe — try again in a moment.";
-    }
+  if (!(error instanceof ApiError)) return CREATE_FALLBACK_MESSAGE;
+  if (error.code !== undefined) {
+    const mapped = CREATE_ERROR_MESSAGES.get(error.code);
+    if (mapped) return mapped;
   }
-  return "We couldn't create the workspace. Please try again.";
+  if (error.status >= 500) return CREATE_SERVER_ERROR_MESSAGE;
+  return CREATE_FALLBACK_MESSAGE;
 }

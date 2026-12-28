@@ -53,6 +53,19 @@ const stubTask = {
   assignee: null,
 } as unknown as TaskDetail;
 
+const emptyActivityPage = () => ({
+  data: { items: [] },
+  meta: { pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 1 } },
+});
+
+const resetHomeAdapters = () => {
+  vi.mocked(getDocumentTree).mockReset().mockResolvedValue([]);
+  vi.mocked(listTasksMap).mockReset().mockResolvedValue({});
+  vi.mocked(fetchWorkspaceActivityPaginated)
+    .mockReset()
+    .mockResolvedValue(emptyActivityPage());
+};
+
 const renderHome = (workspace = makeWorkspace()) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -66,16 +79,115 @@ const renderHome = (workspace = makeWorkspace()) => {
   );
 };
 
-describe("WorkspaceHome — Get started checklist", () => {
-  beforeEach(() => {
-    vi.mocked(getDocumentTree).mockReset().mockResolvedValue([]);
-    vi.mocked(listTasksMap).mockReset().mockResolvedValue({});
-    vi.mocked(fetchWorkspaceActivityPaginated).mockReset().mockResolvedValue({
-      data: { items: [] },
-      meta: { pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 1 } },
-    });
-  });
+type OverviewQuery = "tree" | "tasks" | "activity";
 
+const OVERVIEW_ERROR_TEXT: Record<OverviewQuery, string> = {
+  tree: "Couldn't load documents",
+  tasks: "Couldn't load tasks",
+  activity: "Couldn't load activity",
+};
+
+const ANALYTICS_EMPTY_HINT =
+  "No tasks yet. Task status will be summarised here once work begins.";
+
+const mockQueryErrorOnce = (query: OverviewQuery, message: string) => {
+  if (query === "tree") {
+    vi.mocked(getDocumentTree)
+      .mockRejectedValueOnce(new Error(message))
+      .mockResolvedValueOnce([]);
+  } else if (query === "tasks") {
+    vi.mocked(listTasksMap)
+      .mockRejectedValueOnce(new Error(message))
+      .mockResolvedValueOnce({});
+  } else {
+    vi.mocked(fetchWorkspaceActivityPaginated)
+      .mockRejectedValueOnce(new Error(message))
+      .mockResolvedValueOnce(emptyActivityPage());
+  }
+};
+
+const expectOnlyPanelError = async (failed: OverviewQuery) => {
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(OVERVIEW_ERROR_TEXT[failed]);
+  for (const [query, text] of Object.entries(OVERVIEW_ERROR_TEXT)) {
+    if (query !== failed) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    }
+  }
+  expect(
+    screen.queryByText("Couldn't load workspace analytics"),
+  ).not.toBeInTheDocument();
+};
+
+const expectQueryCallCounts = (counts: {
+  tree: number;
+  tasks: number;
+  activity: number;
+}) => {
+  expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(counts.tree);
+  expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(counts.tasks);
+  expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(
+    counts.activity,
+  );
+};
+
+interface PanelErrorScenario {
+  fail: "tree" | "tasks";
+  failedEmptyText: string;
+  /** Panels that are still healthy while the failed query is errored. */
+  unaffectedTexts: string[];
+}
+
+const assertSinglePanelErrorRecovers = async ({
+  fail,
+  failedEmptyText,
+  unaffectedTexts,
+}: PanelErrorScenario) => {
+  mockQueryErrorOnce(fail, `${fail} boom`);
+  renderHome();
+
+  await expectOnlyPanelError(fail);
+  for (const text of unaffectedTexts) {
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  }
+  // Failed panel empty state, checklist and analytics are suppressed while errored.
+  expect(screen.queryByText(failedEmptyText)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("region", { name: "Get started" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Workspace pulse" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(ANALYTICS_EMPTY_HINT)).not.toBeInTheDocument();
+  expectQueryCallCounts({ tree: 1, tasks: 1, activity: 1 });
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "Workspace pulse" }),
+  ).toBeInTheDocument();
+  expect(await screen.findByText(ANALYTICS_EMPTY_HINT)).toBeInTheDocument();
+  expect(await screen.findByText(failedEmptyText)).toBeInTheDocument();
+  expect(
+    await screen.findByRole("region", { name: "Get started" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  for (const text of unaffectedTexts) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+  }
+  // Retry refetches only the failed query.
+  expectQueryCallCounts({
+    tree: fail === "tree" ? 2 : 1,
+    tasks: fail === "tasks" ? 2 : 1,
+    activity: 1,
+  });
+};
+
+beforeEach(() => {
+  resetHomeAdapters();
+});
+
+describe("WorkspaceHome — Get started checklist", () => {
   it("shows the checklist with creation CTAs for a fresh workspace", async () => {
     renderHome();
 
@@ -182,177 +294,45 @@ describe("WorkspaceHome — Get started checklist", () => {
 describe("WorkspaceHome — shared overview tree query", () => {
   const workspaceId = "11111111-1111-4111-8111-111111111111";
 
-  beforeEach(() => {
-    vi.mocked(getDocumentTree).mockReset().mockResolvedValue([]);
-    vi.mocked(listTasksMap).mockReset().mockResolvedValue({});
-    vi.mocked(fetchWorkspaceActivityPaginated).mockReset().mockResolvedValue({
-      data: { items: [] },
-      meta: { pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 1 } },
-    });
-  });
-
   it("fetches the document tree once when academic progress shares the overview tree query", async () => {
     renderHome(makeWorkspace({ id: workspaceId, type: "academic" }));
 
     expect(await screen.findByText("No documents yet")).toBeInTheDocument();
     expect(await screen.findByText("Nothing waiting")).toBeInTheDocument();
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(1);
+    expectQueryCallCounts({ tree: 1, tasks: 1, activity: 1 });
   });
 });
 
 describe("WorkspaceHome — overview query errors", () => {
-  beforeEach(() => {
-    vi.mocked(getDocumentTree).mockReset().mockResolvedValue([]);
-    vi.mocked(listTasksMap).mockReset().mockResolvedValue({});
-    vi.mocked(fetchWorkspaceActivityPaginated).mockReset().mockResolvedValue({
-      data: { items: [] },
-      meta: { pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 1 } },
+  it("shows a documents error when the tree query fails, keeps other panels working, and recovers on retry", async () => {
+    await assertSinglePanelErrorRecovers({
+      fail: "tree",
+      failedEmptyText: "No documents yet",
+      unaffectedTexts: ["No tasks assigned", "No activity recorded yet"],
     });
   });
 
-  it("shows a documents error when the tree query fails, keeps other panels working, and recovers on retry", async () => {
-    vi.mocked(getDocumentTree)
-      .mockRejectedValueOnce(new Error("tree boom"))
-      .mockResolvedValueOnce([]);
-    renderHome();
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Couldn't load documents");
-    expect(screen.queryByText("Couldn't load tasks")).not.toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load activity")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Couldn't load workspace analytics"),
-    ).not.toBeInTheDocument();
-
-    // Unaffected tasks and activity panels keep showing their normal states.
-    expect(await screen.findByText("No tasks assigned")).toBeInTheDocument();
-    expect(await screen.findByText("No activity recorded yet")).toBeInTheDocument();
-
-    // Documents empty state, checklist and analytics are suppressed while errored.
-    expect(screen.queryByText("No documents yet")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "Get started" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Workspace pulse" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(
-        "No tasks yet. Task status will be summarised here once work begins.",
-      ),
-    ).not.toBeInTheDocument();
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect(await screen.findByText("No documents yet")).toBeInTheDocument();
-    expect(
-      await screen.findByText(
-        "No tasks yet. Task status will be summarised here once work begins.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("region", { name: "Get started" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByText("No tasks assigned")).toBeInTheDocument();
-    // Retry refetches only the failed tree query.
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(1);
-  });
-
   it("shows a tasks error when the tasks query fails, keeps other panels working, and recovers on retry", async () => {
-    vi.mocked(listTasksMap)
-      .mockRejectedValueOnce(new Error("tasks boom"))
-      .mockResolvedValueOnce({});
-    renderHome();
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Couldn't load tasks");
-    expect(screen.queryByText("Couldn't load documents")).not.toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load activity")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Couldn't load workspace analytics"),
-    ).not.toBeInTheDocument();
-
-    // Unaffected documents and activity panels keep showing their normal states.
-    expect(await screen.findByText("No documents yet")).toBeInTheDocument();
-    expect(await screen.findByText("No activity recorded yet")).toBeInTheDocument();
-
-    // Tasks empty state, checklist and analytics are suppressed while errored.
-    expect(screen.queryByText("No tasks assigned")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "Get started" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Workspace pulse" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(
-        "No tasks yet. Task status will be summarised here once work begins.",
-      ),
-    ).not.toBeInTheDocument();
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect(
-      await screen.findByRole("heading", { name: "Workspace pulse" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(
-        "No tasks yet. Task status will be summarised here once work begins.",
-      ),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("No tasks assigned")).toBeInTheDocument();
-    expect(
-      await screen.findByRole("region", { name: "Get started" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByText("No documents yet")).toBeInTheDocument();
-    // Retry refetches only the failed tasks query.
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(1);
+    await assertSinglePanelErrorRecovers({
+      fail: "tasks",
+      failedEmptyText: "No tasks assigned",
+      unaffectedTexts: ["No documents yet", "No activity recorded yet"],
+    });
   });
 
-  it("shows an activity error without affecting documents, tasks, analytics or checklist, and retries only activity", async () => {
-    vi.mocked(fetchWorkspaceActivityPaginated)
-      .mockRejectedValueOnce(new Error("activity boom"))
-      .mockResolvedValueOnce({
-        data: { items: [] },
-        meta: { pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 1 } },
-      });
+  it("shows an activity error without affecting documents, tasks or analytics, and retries only activity", async () => {
+    mockQueryErrorOnce("activity", "activity boom");
     renderHome();
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Couldn't load activity");
-    expect(screen.queryByText("Couldn't load documents")).not.toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load tasks")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Couldn't load workspace analytics"),
-    ).not.toBeInTheDocument();
-
-    // Other panels, analytics and checklist are unaffected.
+    await expectOnlyPanelError("activity");
     expect(await screen.findByText("No documents yet")).toBeInTheDocument();
     expect(await screen.findByText("No tasks assigned")).toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Workspace pulse" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "No tasks yet. Task status will be summarised here once work begins.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(ANALYTICS_EMPTY_HINT)).toBeInTheDocument();
     expect(screen.queryByText("No activity recorded yet")).not.toBeInTheDocument();
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(1);
+    expectQueryCallCounts({ tree: 1, tasks: 1, activity: 1 });
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
@@ -362,9 +342,7 @@ describe("WorkspaceHome — overview query errors", () => {
       screen.getByRole("heading", { name: "Workspace pulse" }),
     ).toBeInTheDocument();
     // Retry refetches only the failed activity query.
-    expect(vi.mocked(fetchWorkspaceActivityPaginated)).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(getDocumentTree)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(listTasksMap)).toHaveBeenCalledTimes(1);
+    expectQueryCallCounts({ tree: 1, tasks: 1, activity: 2 });
   });
 
   it("keeps academic-progress error handling without analytics duplication when the shared tree query fails", async () => {
@@ -375,9 +353,7 @@ describe("WorkspaceHome — overview query errors", () => {
     expect(
       await screen.findByText(/Couldn.t load document status for this workspace/),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("Couldn't load documents"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load documents")).toBeInTheDocument();
     expect(
       screen.queryByText("Couldn't load workspace analytics"),
     ).not.toBeInTheDocument();
