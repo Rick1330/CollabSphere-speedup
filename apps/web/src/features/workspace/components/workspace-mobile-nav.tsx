@@ -13,7 +13,7 @@ export const WorkspaceMobileNav = ({ workspace }: WorkspaceMobileNavProps) => {
   return (
     <nav
       aria-label="Workspace navigation"
-      className="lg:hidden border-b border-stone-200 bg-[#FAFAF9] dark:bg-stone-950 shrink-0"
+      className="lg:hidden border-b border-[var(--app-border)] bg-[var(--app-sidebar)] shrink-0"
     >
       <div className="overflow-x-auto px-3 sm:px-4">
         <ul className="flex gap-2 py-2 min-w-max">
@@ -25,7 +25,7 @@ export const WorkspaceMobileNav = ({ workspace }: WorkspaceMobileNavProps) => {
                   <span
                     title={item.lockedTitle}
                     aria-disabled="true"
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-full border border-stone-200 bg-stone-50 text-stone-400 text-sm font-medium cursor-not-allowed"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--app-border)] bg-stone-50 text-[var(--app-text-tertiary)] text-sm font-medium cursor-not-allowed"
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="whitespace-nowrap">{item.label}</span>
@@ -45,7 +45,7 @@ export const WorkspaceMobileNav = ({ workspace }: WorkspaceMobileNavProps) => {
                       "flex items-center gap-2 px-3.5 py-2 rounded-full border text-sm transition-colors duration-150",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 focus-visible:ring-offset-1",
                       isActive
-                        ? "bg-stone-900 border-stone-900 text-white font-semibold"
+                        ? "border-[var(--app-accent)] bg-[var(--app-accent-tint)] text-teal-700 dark:text-[var(--app-accent)] font-semibold"
                         : "bg-white border-stone-200 text-stone-600 hover:text-stone-900 hover:border-stone-300 font-medium",
                     )
                   }
@@ -53,7 +53,7 @@ export const WorkspaceMobileNav = ({ workspace }: WorkspaceMobileNavProps) => {
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="whitespace-nowrap">{item.label}</span>
                   {typeof item.badgeCount === "number" && item.badgeCount > 0 ? (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
                       {item.badgeCount}
                     </span>
                   ) : null}

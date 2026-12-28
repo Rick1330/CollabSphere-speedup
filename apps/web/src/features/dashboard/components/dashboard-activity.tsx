@@ -46,13 +46,14 @@ export const DashboardActivity = () => {
   }, [load]);
 
   return (
-    <section aria-labelledby="activity-heading">
-      <div className="flex items-center gap-3 my-6">
-        <div className="h-px flex-1 bg-stone-100" />
-        <span id="activity-heading" className="font-mono text-[9px] text-stone-400 tracking-[0.15em] uppercase">
+    <section
+      aria-labelledby="activity-heading"
+      className="rounded-xl border border-stone-200 bg-white p-5 shadow-card"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <h2 id="activity-heading" className="text-sm font-semibold text-stone-900">
           Recent activity
-        </span>
-        <div className="h-px flex-1 bg-stone-100" />
+        </h2>
       </div>
 
       {state === "loading" && <Loading />}
@@ -81,7 +82,7 @@ const EventRow = forwardRef<
     )}
     <div className="flex gap-3 pb-5">
       <div
-        className="h-8 w-8 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 border-2 border-white shadow-sm"
+        className="h-8 w-8 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 border-2 border-[var(--app-surface)] shadow-sm"
         style={{ backgroundColor: getAvatarColor(event.actor.id), color: "white" }}
         aria-hidden="true"
       >

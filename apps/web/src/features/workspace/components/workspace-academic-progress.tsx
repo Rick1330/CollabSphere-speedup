@@ -18,6 +18,7 @@ import type { AcademicQueueItem } from "@/lib/mock-academic";
 import { MOCK_ACADEMIC_PROGRESS } from "@/lib/mock-academic";
 import { getDocumentTree, type TreeNode } from "@/api/adapters/documents";
 import type { TreeDocumentNode } from "@/features/documents/components/document-tree";
+import { queryKeys } from "@/lib/query-keys";
 
 interface WorkspaceAcademicProgressProps {
   workspaceId: string;
@@ -127,7 +128,7 @@ export const WorkspaceAcademicProgress = ({
   const useLive = isApiWorkspaceId(workspaceId);
 
   const treeQuery = useQuery({
-    queryKey: ["workspace-academic", workspaceId, "tree"],
+    queryKey: queryKeys.workspaceHome.tree(workspaceId),
     queryFn: () => getDocumentTree(workspaceId),
     enabled: useLive,
     staleTime: 15_000,
@@ -169,8 +170,15 @@ export const WorkspaceAcademicProgress = ({
   if (useLive && treeQuery.isError) {
     return (
       <section aria-labelledby="academic-progress-heading" className="mt-10">
-        <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 text-sm text-red-800">
-          Couldn’t load document status for this workspace.
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[var(--app-error)]">
+          <span>Couldn’t load document status for this workspace.</span>
+          <button
+            type="button"
+            onClick={() => void treeQuery.refetch()}
+            className="h-8 px-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-elevated)] text-xs font-medium text-[var(--app-text)] hover:border-[var(--app-border-strong)] transition-colors flex-shrink-0"
+          >
+            Retry
+          </button>
         </div>
       </section>
     );
@@ -183,20 +191,20 @@ export const WorkspaceAcademicProgress = ({
     >
       <div className="flex items-end justify-between gap-3 mb-4">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] text-amber-700 tracking-[0.22em] uppercase font-semibold inline-flex items-center gap-1.5">
+          <p className="font-mono text-[10px] text-[var(--app-warning)] tracking-[0.22em] uppercase font-semibold inline-flex items-center gap-1.5">
             <GraduationCap className="h-3.5 w-3.5" />
             Academic
           </p>
           <h2
             id="academic-progress-heading"
-            className="text-[15px] font-semibold text-stone-900 tracking-tight mt-1"
+            className="text-[15px] font-semibold text-[var(--app-text)] tracking-tight mt-1"
           >
             {isSupervisorView ? "Supervisor progress" : "Review activity"}
           </h2>
         </div>
         <Link
           to={`${base}/analytics`}
-          className="text-[13px] font-medium text-teal-600 hover:text-teal-700 transition-colors inline-flex items-center gap-1 flex-shrink-0"
+          className="text-[13px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] transition-colors inline-flex items-center gap-1 flex-shrink-0"
         >
           Full analytics
           <ChevronRight className="h-3.5 w-3.5" />
@@ -241,21 +249,24 @@ export const WorkspaceAcademicProgress = ({
                 {isSupervisorView ? "Awaiting your review" : "Awaiting review"}
               </span>
               {data.awaitingReview.length > 0 && (
-                <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-amber-100 border border-amber-200 text-[10px] font-mono font-semibold text-amber-700 flex items-center justify-center tabular-nums">
+                <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-[var(--app-elevated)] border border-[var(--app-border)] text-[10px] font-mono font-semibold text-[var(--app-warning)] flex items-center justify-center tabular-nums">
                   {data.awaitingReview.length}
                 </span>
               )}
             </div>
           </div>
           {queue.length === 0 ? (
-            <div className="py-10 text-center">
-              <div className="h-9 w-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+              <div className="h-8 w-8 rounded-lg bg-[var(--app-elevated)] border border-[var(--app-border)] flex items-center justify-center">
+                <CheckCircle2
+                  className="h-4 w-4 text-[var(--app-success)]"
+                  aria-hidden="true"
+                />
               </div>
-              <p className="text-sm font-semibold text-stone-900 mt-3">
+              <p className="text-[13px] font-semibold text-[var(--app-text)]">
                 Nothing waiting
               </p>
-              <p className="text-xs text-stone-500 mt-1">
+              <p className="text-xs text-[var(--app-text-secondary)]">
                 You're caught up on reviews.
               </p>
             </div>
@@ -268,7 +279,7 @@ export const WorkspaceAcademicProgress = ({
                 <li className="px-4 py-2.5 text-center">
                   <Link
                     to={`${base}/documents?status=submitted`}
-                    className="text-[12px] font-medium text-teal-700 hover:text-teal-800"
+                    className="text-[12px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)]"
                   >
                     View all {data.awaitingReview.length} submissions →
                   </Link>
@@ -287,9 +298,17 @@ export const WorkspaceAcademicProgress = ({
               </span>
             </div>
             {data.recentlyReviewed.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-stone-500">
-                No recent decisions.
-              </p>
+              <div className="flex flex-col items-center gap-2 px-4 py-5 text-center">
+                <div className="h-8 w-8 rounded-lg bg-[var(--app-elevated)] border border-[var(--app-border)] flex items-center justify-center">
+                  <CheckCircle2
+                    className="h-4 w-4 text-[var(--app-text-tertiary)]"
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="text-xs text-[var(--app-text-secondary)]">
+                  No recent decisions.
+                </p>
+              </div>
             ) : (
               <ul className="divide-y divide-stone-100">
                 {data.recentlyReviewed.slice(0, 3).map((item) => (
@@ -353,6 +372,13 @@ function findFolderPath(nodes: TreeNode[], documentId: string, trail: string[] =
   return null;
 }
 
+const TILE_TONE_ACCENT: Record<"stone" | "amber" | "red" | "emerald", string | null> = {
+  stone: null,
+  amber: "var(--app-warning)",
+  red: "var(--app-error)",
+  emerald: "var(--app-success)",
+};
+
 const CountTile = ({
   label,
   value,
@@ -366,34 +392,27 @@ const CountTile = ({
   icon: typeof FileText;
   highlight?: boolean;
 }) => {
-  const tones: Record<string, string> = {
-    stone: "border-stone-200 bg-white",
-    amber: "border-amber-200 bg-amber-50/50",
-    red: "border-red-200 bg-red-50/40",
-    emerald: "border-emerald-200 bg-emerald-50/40",
-  };
-  const iconCls: Record<string, string> = {
-    stone: "text-stone-400",
-    amber: "text-amber-600",
-    red: "text-red-600",
-    emerald: "text-emerald-600",
-  };
+  const accent = TILE_TONE_ACCENT[tone];
   return (
     <div
       className={cn(
-        "rounded-xl border p-3.5",
-        tones[tone],
-        highlight && "ring-1 ring-amber-300",
+        "rounded-xl border border-l-2 border-[var(--app-border)] bg-[var(--app-surface)] p-3.5",
+        highlight && "ring-1 ring-[var(--app-warning)]",
       )}
+      style={accent ? { borderLeftColor: accent } : undefined}
     >
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-stone-500">
+        <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-[var(--app-text-secondary)]">
           {label}
         </span>
-        <Icon className={cn("h-3.5 w-3.5", iconCls[tone])} />
+        <Icon
+          className="h-3.5 w-3.5"
+          style={{ color: accent ?? "var(--app-text-tertiary)" }}
+          aria-hidden="true"
+        />
       </div>
       <div
-        className="mt-1.5 text-[26px] tracking-tight text-stone-900 leading-none tabular-nums"
+        className="mt-1.5 text-[26px] tracking-tight text-[var(--app-text)] leading-none tabular-nums"
         style={{ fontFamily: "Georgia, 'Iowan Old Style', serif", fontWeight: 600 }}
       >
         {value}
@@ -441,7 +460,7 @@ const QueueRow = ({
           {getInitials(item.studentName, 1)}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-medium text-stone-900 truncate group-hover:text-teal-700 transition-colors">
+          <p className="text-[13px] font-medium text-stone-900 truncate group-hover:text-[var(--app-accent)] transition-colors">
             {item.documentTitle}
           </p>
           <p className="text-[11.5px] text-stone-500 truncate mt-0.5">

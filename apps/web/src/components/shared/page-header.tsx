@@ -133,16 +133,18 @@ export const PageHeader = ({
 interface MetaStatProps {
   icon?: React.ComponentType<{ className?: string }>;
   label: string;
+  /** Singular form used when value === 1. */
+  singular?: string;
   value?: string | number;
 }
 
-export const MetaStat = ({ icon: Icon, label, value }: MetaStatProps) => (
+export const MetaStat = ({ icon: Icon, label, singular, value }: MetaStatProps) => (
   <span className="inline-flex items-center gap-1.5">
     {Icon && <Icon className="h-3 w-3 text-stone-400" aria-hidden="true" />}
     {value !== undefined && (
       <span className="font-medium text-stone-700 tabular-nums">{value}</span>
     )}
-    <span className="text-stone-500">{label}</span>
+    <span className="text-stone-500">{value === 1 ? (singular ?? label) : label}</span>
   </span>
 );
 

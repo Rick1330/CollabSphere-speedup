@@ -80,18 +80,18 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
   return (
     <aside
       className={cn(
-        "hidden lg:flex flex-col h-screen sticky top-0 shrink-0 border-r border-stone-200 dark:border-stone-800 bg-[#FAFAF9] dark:bg-stone-950",
+        "hidden lg:flex flex-col h-screen sticky top-0 shrink-0 border-r border-[var(--app-border)] bg-[var(--app-sidebar)]",
         "transition-[width] duration-200 ease-out",
         collapsed ? "w-[60px]" : "w-[260px]",
       )}
       aria-label="Workspace navigation"
     >
       {/* Header */}
-      <div className={cn("border-b border-stone-200/70 dark:border-stone-800", collapsed ? "px-2 py-3" : "px-3 py-3")}>
+      <div className={cn("border-b border-[var(--app-border-subtle)]", collapsed ? "px-2 py-3" : "px-3 py-3")}>
         <Link
           to="/dashboard"
           className={cn(
-            "flex items-center gap-2 rounded-lg text-sm text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors",
+            "flex items-center gap-2 rounded-lg text-sm text-[var(--app-text-secondary)] hover:text-stone-900 hover:bg-stone-100 transition-colors",
             collapsed ? "justify-center h-8 w-8" : "px-2 py-1.5",
           )}
           aria-label="Back to dashboard"
@@ -110,9 +110,9 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                 </span>
               )}
               <div className="min-w-0">
-                <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">{workspace.name}</h2>
+                <h2 className="text-sm font-bold text-[var(--app-text)] truncate">{workspace.name}</h2>
                 {workspace.description && (
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">{workspace.description}</p>
+                  <p className="text-[11px] text-[var(--app-text-secondary)] truncate">{workspace.description}</p>
                 )}
               </div>
             </div>
@@ -125,7 +125,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
               >
                 {workspace.type}
               </span>
-              <span className="font-mono text-[9px] text-stone-400 dark:text-stone-500 tracking-wider uppercase">
+              <span className="font-mono text-[9px] text-[var(--app-text-tertiary)] tracking-wider uppercase">
                 {workspace.roleLabel}
               </span>
             </div>
@@ -154,9 +154,9 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                       "group flex items-center gap-3 rounded-lg text-sm transition-colors duration-150",
                       collapsed ? "justify-center px-2 py-2" : "px-3 py-2",
                       isActive
-                        ? "text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 font-semibold border-l-2 border-teal-600 dark:border-teal-500"
-                        : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 font-medium",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 focus-visible:ring-offset-1",
+                        ? "text-teal-700 dark:text-[var(--app-accent)] bg-[var(--app-accent-tint)] font-semibold border-l-2 border-[var(--app-accent)]"
+                        : "text-[var(--app-text-secondary)] hover:text-stone-900 hover:bg-stone-100 font-medium",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--app-bg)]",
                     )
                   }
                   title={collapsed ? item.label : undefined}
@@ -165,7 +165,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                   {!collapsed && typeof item.badgeCount === "number" && item.badgeCount > 0 ? (
-                    <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <span className="ml-auto rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
                       {item.badgeCount}
                     </span>
                   ) : null}
@@ -175,7 +175,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
           })}
 
           {!collapsed && (
-            <li className="pt-2 mt-2 border-t border-stone-200/70 dark:border-stone-800" aria-hidden="true" />
+            <li className="pt-2 mt-2 border-t border-[var(--app-border-subtle)]" aria-hidden="true" />
           )}
 
           {secondaryNav.map((item) => {
@@ -185,7 +185,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                 <li key={item.to}>
                   <div
                     className={cn(
-                      "flex items-center gap-3 rounded-lg text-sm text-stone-400 cursor-not-allowed",
+                      "flex items-center gap-3 rounded-lg text-sm text-[var(--app-text-tertiary)] cursor-not-allowed",
                       collapsed ? "justify-center px-2 py-2" : "px-3 py-2",
                     )}
                     title={collapsed ? `${item.label} (locked)` : item.lockedTitle}
@@ -195,7 +195,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                     {!collapsed && (
                       <>
                         <span>{item.label}</span>
-                        <Lock className="h-3 w-3 ml-auto text-stone-300" aria-hidden="true" />
+                        <Lock className="h-3 w-3 ml-auto text-[var(--app-text-faint)]" aria-hidden="true" />
                       </>
                     )}
                   </div>
@@ -213,8 +213,8 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                       "flex items-center gap-3 rounded-lg text-sm transition-colors duration-150",
                       collapsed ? "justify-center px-2 py-2" : "px-3 py-2",
                       isActive
-                        ? "text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 font-semibold border-l-2 border-teal-600 dark:border-teal-500"
-                        : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 font-medium",
+                        ? "text-teal-700 dark:text-[var(--app-accent)] bg-[var(--app-accent-tint)] font-semibold border-l-2 border-[var(--app-accent)]"
+                        : "text-[var(--app-text-secondary)] hover:text-stone-900 hover:bg-stone-100 font-medium",
                     )
                   }
                   title={collapsed ? item.label : undefined}
@@ -222,7 +222,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {!collapsed && <span>{item.label}</span>}
                   {!collapsed && typeof item.badgeCount === "number" && item.badgeCount > 0 ? (
-                    <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <span className="ml-auto rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
                       {item.badgeCount}
                     </span>
                   ) : null}
@@ -237,14 +237,14 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
           workspace.status === "active" &&
           workspace.permissions.canCreateContent && (
             <div className="mt-6">
-              <div className="font-mono text-[10px] text-stone-400 tracking-[0.1em] uppercase mb-2 px-6">
+              <div className="font-mono text-[10px] text-[var(--app-text-tertiary)] tracking-[0.1em] uppercase mb-2 px-6">
                 Quick actions
               </div>
               <ul className="px-3 space-y-0.5">
                 <li>
                   <Link
                     to={`${base}/documents/new`}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-stone-500 hover:text-teal-600 hover:bg-teal-50 transition-colors"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[var(--app-text-secondary)] hover:text-teal-600 dark:hover:text-[var(--app-accent)] hover:bg-stone-100 transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     New document
@@ -253,7 +253,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
                 <li>
                   <Link
                     to={`${base}/tasks/new`}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-stone-500 hover:text-teal-600 hover:bg-teal-50 transition-colors"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[var(--app-text-secondary)] hover:text-teal-600 dark:hover:text-[var(--app-accent)] hover:bg-stone-100 transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     New task
@@ -267,7 +267,7 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
       {/* Collapse toggle */}
       <div
         className={cn(
-          "border-t border-stone-200/70 p-2",
+          "border-t border-[var(--app-border-subtle)] p-2",
           collapsed ? "flex justify-center" : "px-3 py-2",
         )}
       >
@@ -275,9 +275,9 @@ export const WorkspaceSidebar = ({ workspace, collapsed, onToggle }: WorkspaceSi
           type="button"
           onClick={onToggle}
           className={cn(
-            "flex items-center gap-2 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors duration-150 text-xs",
+            "flex items-center gap-2 rounded-lg text-[var(--app-text-tertiary)] hover:text-stone-700 hover:bg-stone-100 transition-colors duration-150 text-xs",
             collapsed ? "h-8 w-8 justify-center" : "h-8 px-2 w-full",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--app-bg)]",
           )}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >

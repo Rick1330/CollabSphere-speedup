@@ -34,7 +34,13 @@ import {
   PageHeader,
 } from "@/components/shared/page-header";
 import { SectionHeader } from "@/components/shared/section-header";
+import {
+  GetStartedChecklist,
+  type GetStartedItem,
+} from "@/components/shared/get-started-checklist";
 import { WorkspaceAcademicProgress } from "./workspace-academic-progress";
+import { WorkspaceOverviewAnalytics } from "./workspace-overview-analytics";
+import { SectionError } from "@/components/shared/section-error";
 import { getDocumentTree, collectDocumentsFromTree } from "@/api/adapters/documents";
 import { listTasksMap } from "@/api/adapters/tasks";
 import { fetchWorkspaceActivityPaginated } from "@/api/adapters/activity";
@@ -197,13 +203,64 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
     }));
   }, [activityQuery.data]);
 
+  const hasDocuments = docTotalInTree > 0 || docMetaCount > 0;
+  const hasTasks = Object.keys(taskMap).length > 0;
+  const hasTeammates = workspace.memberCount > 1;
+  const canEditSettings = workspace.permissions.canEditSettings;
+  const checklistItems: GetStartedItem[] = [
+    { id: "workspace", label: "Create your workspace", done: true },
+    ...(hasDocuments || canCreate
+      ? [
+          {
+            id: "document",
+            label: "Write your first document",
+            done: hasDocuments,
+            href: `${base}/documents/new`,
+            ctaLabel: "New document",
+          },
+        ]
+      : []),
+    ...(hasTasks || canCreate
+      ? [
+          {
+            id: "task",
+            label: "Create your first task",
+            done: hasTasks,
+            href: `${base}/tasks/new`,
+            ctaLabel: "New task",
+          },
+        ]
+      : []),
+    ...(hasTeammates || canEditSettings
+      ? [
+          {
+            id: "invite",
+            label: "Invite a teammate",
+            done: hasTeammates,
+            href: `${base}/members`,
+            ctaLabel: "Invite",
+          },
+        ]
+      : []),
+  ];
+  const homeQueriesErrored = treeQuery.isError || tasksQuery.isError;
+  // React Query sets isPending to false on error, so settled also requires
+  // both queries to have succeeded — otherwise failed loads would look empty.
+  const homeQueriesSettled =
+    !treeQuery.isPending && !tasksQuery.isPending && !homeQueriesErrored;
+  const showChecklist =
+    workspace.status !== "archived" &&
+    homeQueriesSettled &&
+    workspace.memberCount > 0 &&
+    checklistItems.some((item) => !item.done);
+
   const handleUnarchive = () => {
     setWorkspace((w) => ({ ...w, status: "active" }));
     toast.success(`"${workspace.name}" unarchived`);
   };
 
   return (
-    <main className="px-4 sm:px-6 lg:px-10 py-6 lg:py-10 max-w-7xl mx-auto w-full">
+    <main className="px-4 sm:px-6 lg:px-10 py-6 lg:py-10 max-w-[1400px] mx-auto w-full">
       {/* Archived banner */}
       {workspace.status === "archived" && (
         <div
@@ -303,17 +360,17 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
         }
         meta={
           <>
-            <MetaStat icon={Users} value={workspace.memberCount} label="members" />
+            <MetaStat icon={Users} value={workspace.memberCount} label="members" singular="member" />
             <MetaDivider />
-            <MetaStat icon={FileText} value={docMetaCount} label="docs" />
+            <MetaStat icon={FileText} value={docMetaCount} label="docs" singular="doc" />
             <MetaDivider />
-            <MetaStat icon={CheckSquare} value={sortedTasks.length} label="my tasks" />
+            <MetaStat icon={CheckSquare} value={sortedTasks.length} label="my tasks" singular="my task" />
             {workspace.permissions.canEditSettings && (
               <>
                 <MetaDivider />
                 <Link
                   to={`${base}/settings`}
-                  className="inline-flex items-center gap-1.5 text-stone-400 hover:text-teal-600 transition-colors"
+                  className="inline-flex items-center gap-1.5 text-stone-400 hover:text-[var(--app-accent)] transition-colors"
                 >
                   <Settings className="h-3 w-3" aria-hidden="true" />
                   Settings
@@ -335,6 +392,19 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
         />
       )}
 
+      {/* Client-side analytics derived from the already-fetched tree + tasks.
+          Only rendered once both queries settled successfully — failed queries
+          surface their own error + retry in the affected panels below. */}
+      {homeQueriesSettled && (
+        <WorkspaceOverviewAnalytics
+          workspaceId={workspace.id}
+          workspaceType={workspace.type}
+          tasks={taskMap}
+          tree={tree}
+          canViewAnalytics={workspace.permissions.canViewAnalytics}
+        />
+      )}
+
       {/* Asymmetric grid */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 mt-8">
         {/* LEFT — Documents */}
@@ -347,7 +417,7 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
             action={
               <Link
                 to={`${base}/documents`}
-                className="text-[13px] font-medium text-teal-600 hover:text-teal-700 transition-colors"
+                className="text-[13px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] transition-colors"
               >
                 View all →
               </Link>
@@ -363,6 +433,12 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading documents…
               </div>
+            ) : treeQuery.isError ? (
+              <SectionError
+                sectionName="documents"
+                error={treeQuery.error}
+                onRetry={() => void treeQuery.refetch()}
+              />
             ) : docs.length === 0 ? (
               <EmptyDocs
                 base={base}
@@ -377,14 +453,14 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                       to={`${base}/documents/${doc.id}`}
                       className="group flex items-center gap-3 py-3 px-3 -mx-3 rounded-lg hover:bg-stone-50 transition-colors duration-150"
                     >
-                      <div className="h-9 w-9 rounded-lg bg-stone-100 border border-stone-200 flex items-center justify-center flex-shrink-0 group-hover:bg-teal-50 group-hover:border-teal-200 transition-colors duration-200">
+                      <div className="h-9 w-9 rounded-lg bg-stone-100 border border-stone-200 flex items-center justify-center flex-shrink-0 group-hover:bg-[var(--app-accent-tint)] group-hover:border-[var(--app-accent)] transition-colors duration-200">
                         <FileText
-                          className="h-4 w-4 text-stone-400 group-hover:text-teal-600 transition-colors duration-200"
+                          className="h-4 w-4 text-stone-400 group-hover:text-[var(--app-accent)] transition-colors duration-200"
                           aria-hidden="true"
                         />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-stone-900 truncate group-hover:text-teal-700 transition-colors duration-200">
+                        <p className="text-sm font-medium text-stone-900 truncate group-hover:text-[var(--app-accent)] transition-colors duration-200">
                           {doc.title}
                         </p>
                         <p className="text-xs text-stone-400 truncate mt-0.5">
@@ -401,7 +477,7 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                         )}
                         {doc.isLocked && (
                           <Lock
-                            className="h-3.5 w-3.5 text-amber-500 flex-shrink-0"
+                            className="h-3.5 w-3.5 text-[var(--app-warning)] flex-shrink-0"
                             aria-label={`Locked by ${doc.lockedBy?.fullName ?? "unknown"}`}
                           />
                         )}
@@ -441,9 +517,14 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
         </section>
 
         {/* RIGHT — Tasks + Activity */}
-        <div className="lg:border-l lg:border-stone-100 lg:pl-8">
+        <div className="flex flex-col gap-6">
+          {showChecklist && <GetStartedChecklist items={checklistItems} />}
+
           {/* My tasks */}
-          <section aria-labelledby="my-tasks-heading">
+          <section
+            aria-labelledby="my-tasks-heading"
+            className="rounded-xl border border-stone-200 bg-white p-5 shadow-card"
+          >
             <div className="flex items-center justify-between mb-3">
               <h2
                 id="my-tasks-heading"
@@ -456,7 +537,7 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
               </h2>
               <Link
                 to={`${base}/tasks`}
-                className="text-[13px] font-medium text-teal-600 hover:text-teal-700 transition-colors"
+                className="text-[13px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] transition-colors"
               >
                 View all →
               </Link>
@@ -467,6 +548,12 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Loading tasks…
               </div>
+            ) : tasksQuery.isError ? (
+              <SectionError
+                sectionName="tasks"
+                error={tasksQuery.error}
+                onRetry={() => void tasksQuery.refetch()}
+              />
             ) : sortedTasks.length === 0 ? (
               <EmptySmall icon={CheckSquare} title="No tasks assigned" subtitle="You're all clear." />
             ) : (
@@ -482,16 +569,16 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                         <div
                           className={cn(
                             "w-1 self-stretch min-h-[40px] rounded-full flex-shrink-0",
-                            task.priority === "urgent" && "bg-red-500",
-                            task.priority === "high" && "bg-amber-500",
-                            task.priority === "medium" && "bg-teal-500",
-                            task.priority === "low" && "bg-stone-300",
+                            task.priority === "urgent" && "bg-[var(--app-error)]",
+                            task.priority === "high" && "bg-[var(--app-warning)]",
+                            task.priority === "medium" && "bg-[var(--app-accent)]",
+                            task.priority === "low" && "bg-[var(--app-border-strong)]",
                           )}
                           aria-hidden="true"
                         />
                         <span className="sr-only">Priority: {task.priority}</span>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-stone-900 truncate group-hover:text-teal-700 transition-colors duration-150">
+                          <p className="text-sm font-medium text-stone-900 truncate group-hover:text-[var(--app-accent)] transition-colors duration-150">
                             {task.title}
                           </p>
                           {due && (
@@ -532,24 +619,18 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
             )}
           </section>
 
-          {/* Separator */}
-          <div className="flex items-center gap-3 my-6">
-            <div className="h-px flex-1 bg-stone-100" />
-            <span className="font-mono text-[9px] text-stone-400 tracking-[0.15em] uppercase">
-              Recent activity
-            </span>
-            <div className="h-px flex-1 bg-stone-100" />
-          </div>
-
           {/* Activity */}
-          <section aria-labelledby="activity-heading">
+          <section
+            aria-labelledby="activity-heading"
+            className="rounded-xl border border-stone-200 bg-white p-5 shadow-card"
+          >
             <div className="flex items-center justify-between mb-3">
-              <h2 id="activity-heading" className="sr-only">
+              <h2 id="activity-heading" className="text-sm font-semibold text-stone-900">
                 Recent activity
               </h2>
               <Link
                 to={`${base}/activity`}
-                className="text-[13px] font-medium text-teal-600 hover:text-teal-700 transition-colors ml-auto"
+                className="text-[13px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] transition-colors ml-auto"
               >
                 View all →
               </Link>
@@ -560,11 +641,17 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Loading activity…
               </div>
+            ) : activityQuery.isError ? (
+              <SectionError
+                sectionName="activity"
+                error={activityQuery.error}
+                onRetry={() => void activityQuery.refetch()}
+              />
             ) : events.length === 0 ? (
               <EmptySmall
                 icon={ActivityIcon}
-                title="No activity yet"
-                subtitle="Updates from your team will appear here."
+                title="No activity recorded yet"
+                subtitle="Activity will appear here as your team works."
               />
             ) : (
               <ol>
@@ -580,7 +667,7 @@ export const WorkspaceHome = ({ workspace: initialWorkspace, templateName }: Wor
                       )}
                       <div className="flex gap-3 pb-5">
                         <div
-                          className="h-8 w-8 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 border-2 border-white shadow-sm"
+                          className="h-8 w-8 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 border-2 border-[var(--app-surface)] shadow-sm"
                           style={{
                             backgroundColor: getAvatarColor(event.actor.id),
                             color: "white",

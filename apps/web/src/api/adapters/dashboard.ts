@@ -7,7 +7,10 @@ import { fetchCurrentUser } from "@/api/adapters/settings";
 import { listTasksMap } from "@/api/adapters/tasks";
 import type { TaskDetail } from "@/features/tasks/mocks/tasks";
 import { getWorkspaceRoleLabel } from "@/lib/role-labels";
-import { listMineWorkspaceRows } from "@/api/adapters/workspaces";
+import { listMineWorkspaceRows, type WorkspaceCoreDto } from "@/api/adapters/workspaces";
+import type { WorkspaceRole } from "@/api/adapters/members";
+
+export type DashboardWorkspaceStatus = WorkspaceCoreDto["status"];
 
 export type DashboardWorkspaceSummary = {
   id: string;
@@ -15,10 +18,13 @@ export type DashboardWorkspaceSummary = {
   description: string;
   type: "professional" | "academic" | "general";
   icon?: string;
+  /** Optional for backward compatibility with fixtures; defaults to "active". */
+  status?: DashboardWorkspaceStatus;
   docs: number;
   tasks: number;
   memberCount: number;
   recentMembers: { id: string; fullName: string }[];
+  role: WorkspaceRole;
   roleLabel: string;
   lastAccessedAt: string;
 };
@@ -50,10 +56,12 @@ export async function getDashboardWorkspaces(): Promise<DashboardWorkspaceSummar
     description: row.workspace.description ?? "",
     type: row.workspace.type,
     icon: row.workspace.icon ?? undefined,
+    status: row.workspace.status ?? "active",
     docs: row.documentCount,
     tasks: row.taskCount,
     memberCount: row.memberCount,
     recentMembers: row.recentMembers,
+    role: row.role,
     roleLabel: getWorkspaceRoleLabel(row.workspace.type, row.role),
     lastAccessedAt: row.workspace.updatedAt,
   }));

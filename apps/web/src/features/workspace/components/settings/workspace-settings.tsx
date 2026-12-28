@@ -256,7 +256,7 @@ export const WorkspaceSettings = ({
             <>
               <MetaStat label="your role" value={myRole} />
               <MetaDivider />
-              <MetaStat label="members" value={memberCount ?? "…"} />
+              <MetaStat label="members" singular="member" value={memberCount ?? "…"} />
               <MetaDivider />
               <MetaStat
                 label={workspace.permissions.canDelete ? "owner-only actions enabled" : "admin-only actions enabled"}

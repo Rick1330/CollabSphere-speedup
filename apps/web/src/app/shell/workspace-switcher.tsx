@@ -156,7 +156,7 @@ export const WorkspaceSwitcher = () => {
     return (
       <Link
         to="/workspaces/new"
-        className="hidden sm:inline-flex items-center gap-2 h-9 px-3 rounded-lg text-sm font-medium text-teal-700 hover:bg-teal-50 border border-teal-200 transition-colors"
+        className="hidden sm:inline-flex items-center gap-2 h-9 px-3 rounded-lg text-sm font-medium text-teal-700 dark:text-[var(--app-accent)] hover:bg-stone-100 border border-[var(--app-border)] transition-colors"
       >
         <Plus className="h-4 w-4" />
         Create workspace
@@ -170,7 +170,8 @@ export const WorkspaceSwitcher = () => {
         <button
           className={cn(
             "hidden sm:flex items-center gap-2 h-9 pl-1.5 pr-2 rounded-lg text-sm",
-            "text-stone-700 hover:bg-stone-100 transition-colors",
+            "border border-[var(--app-border)] bg-[var(--app-surface)]",
+            "text-[var(--app-text)] hover:bg-stone-100 transition-colors",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50",
             open && "bg-stone-100",
           )}
@@ -188,32 +189,32 @@ export const WorkspaceSwitcher = () => {
             {initials(active.name)}
           </span>
           <span className="flex flex-col items-start leading-tight min-w-0">
-            <span className="text-[10px] font-mono tracking-wider text-stone-400 uppercase">
+            <span className="text-[10px] font-mono tracking-wider text-[var(--app-text-tertiary)] uppercase">
               Workspace
             </span>
-            <span className="font-semibold text-stone-800 truncate max-w-[160px]">
+            <span className="font-semibold text-[var(--app-text)] truncate max-w-[160px]">
               {active.name}
             </span>
           </span>
-          <ChevronsUpDown className="h-3.5 w-3.5 text-stone-400 ml-1" />
+          <ChevronsUpDown className="h-3.5 w-3.5 text-[var(--app-text-tertiary)] ml-1" />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         sideOffset={6}
-        className="w-[340px] p-0 bg-white border-stone-200 shadow-xl rounded-xl overflow-hidden"
+        className="w-[340px] p-0 bg-[var(--app-surface)] border-[var(--app-border)] shadow-xl rounded-xl overflow-hidden"
       >
         {/* Search */}
-        <div className="px-3 pt-3 pb-2 border-b border-stone-100">
+        <div className="px-3 pt-3 pb-2 border-b border-[var(--app-border-subtle)]">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-stone-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--app-text-tertiary)]" />
             <input
               autoFocus
               type="text"
               placeholder="Search workspaces…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full h-9 pl-8 pr-2 rounded-md text-sm bg-stone-50 border border-stone-200 placeholder:text-stone-400 text-stone-800 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-300"
+              className="w-full h-9 pl-8 pr-2 rounded-md text-sm bg-[var(--app-elevated)] border border-[var(--app-border)] placeholder:text-[var(--app-text-tertiary)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-[var(--app-accent)]"
             />
           </div>
         </div>
@@ -221,8 +222,8 @@ export const WorkspaceSwitcher = () => {
         {/* Groups */}
         <div className="max-h-[360px] overflow-y-auto py-1.5">
           {grouped.length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-stone-500">
-              <Sparkles className="h-5 w-5 mx-auto mb-2 text-stone-300" />
+            <div className="px-4 py-8 text-center text-sm text-[var(--app-text-secondary)]">
+              <Sparkles className="h-5 w-5 mx-auto mb-2 text-[var(--app-text-faint)]" />
               No workspaces match “{query}”
             </div>
           ) : (
@@ -231,11 +232,11 @@ export const WorkspaceSwitcher = () => {
               const Icon = meta.icon;
               return (
                 <div key={type} className="px-1.5 pt-1.5 pb-0.5">
-                  <div className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-mono tracking-[0.12em] uppercase text-stone-400">
+                  <div className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-mono tracking-[0.12em] uppercase text-[var(--app-text-tertiary)]">
                     <Icon className="h-3 w-3" />
                     {meta.label}
-                    <span className="ml-1 text-stone-300">·</span>
-                    <span className="text-stone-400">{groupItems.length}</span>
+                    <span className="ml-1 text-[var(--app-text-faint)]">·</span>
+                    <span className="text-[var(--app-text-tertiary)]">{groupItems.length}</span>
                   </div>
                   {groupItems.map((w) => {
                     const isActive = w.id === active.id;
@@ -264,7 +265,7 @@ export const WorkspaceSwitcher = () => {
                             <span
                               className={cn(
                                 "text-sm font-medium truncate",
-                                isActive ? "text-teal-800" : "text-stone-800",
+                                isActive ? "text-teal-800 dark:text-[var(--app-accent)]" : "text-[var(--app-text)]",
                               )}
                             >
                               {w.name}
@@ -298,11 +299,11 @@ export const WorkspaceSwitcher = () => {
         </div>
 
         {/* Footer actions */}
-        <div className="border-t border-stone-100 p-1.5 flex items-center gap-1 bg-stone-50/60">
+        <div className="border-t border-[var(--app-border-subtle)] p-1.5 flex items-center gap-1 bg-stone-50/60">
           <Link
             to="/workspaces/new"
             onClick={() => setOpen(false)}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-xs font-medium text-teal-700 hover:bg-white hover:shadow-sm border border-transparent hover:border-stone-200 transition-all"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-xs font-medium text-teal-700 dark:text-[var(--app-accent)] hover:bg-[var(--app-elevated)] hover:shadow-sm border border-transparent hover:border-[var(--app-border)] transition-all"
           >
             <Plus className="h-3.5 w-3.5" />
             New workspace
@@ -310,7 +311,7 @@ export const WorkspaceSwitcher = () => {
           <Link
             to="/workspaces"
             onClick={() => setOpen(false)}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-xs font-medium text-stone-600 hover:bg-white hover:shadow-sm border border-transparent hover:border-stone-200 transition-all"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-xs font-medium text-[var(--app-text-secondary)] hover:bg-[var(--app-elevated)] hover:shadow-sm border border-transparent hover:border-[var(--app-border)] transition-all"
           >
             Browse all
           </Link>
@@ -318,7 +319,7 @@ export const WorkspaceSwitcher = () => {
             <Link
               to={`/w/${active.id}/settings`}
               onClick={() => setOpen(false)}
-              className="inline-flex items-center justify-center h-8 w-8 rounded-md text-stone-500 hover:bg-white hover:shadow-sm border border-transparent hover:border-stone-200 hover:text-stone-800 transition-all"
+              className="inline-flex items-center justify-center h-8 w-8 rounded-md text-[var(--app-text-secondary)] hover:bg-[var(--app-elevated)] hover:shadow-sm border border-transparent hover:border-[var(--app-border)] hover:text-[var(--app-text)] transition-all"
               title="Workspace settings"
               aria-label="Workspace settings"
             >

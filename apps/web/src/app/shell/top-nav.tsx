@@ -51,19 +51,19 @@ export const TopNav = ({ user: userOverride, unreadCount: unreadCountOverride, o
   };
 
   return (
-    <header className="sticky top-0 z-30 h-14 bg-white/90 backdrop-blur border-b border-stone-200">
+    <header className="sticky top-0 z-30 h-14 bg-[var(--app-surface)] border-b border-[var(--app-border)]">
       <div className="h-full flex items-center gap-3 px-4 sm:px-6">
         {/* Mobile menu */}
         <Sheet>
           <SheetTrigger asChild>
             <button
-              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition-colors"
+              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--app-text-secondary)] hover:text-[var(--app-text)] hover:bg-stone-100 transition-colors"
               aria-label="Open navigation"
             >
               <Menu className="h-5 w-5" />
             </button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-[280px] border-r border-stone-200">
+          <SheetContent side="left" className="p-0 w-[280px] border-r border-[var(--app-border)]">
             <MobileSidebarContent />
           </SheetContent>
         </Sheet>
@@ -76,18 +76,17 @@ export const TopNav = ({ user: userOverride, unreadCount: unreadCountOverride, o
           type="button"
           onClick={onOpenPalette}
           className="flex-1 max-w-md h-9 mx-auto px-3 rounded-lg
-            border border-stone-200 bg-stone-50 hover:bg-white hover:border-stone-300
-            text-sm text-stone-400 transition-colors
+            border border-[var(--app-border)] bg-[var(--app-elevated)] hover:border-[var(--app-border-strong)]
+            text-sm text-[var(--app-text-tertiary)] transition-colors
             flex items-center gap-2
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50"
           aria-label="Open command palette"
         >
-          <Search className="h-4 w-4 text-stone-400" />
-          <span className="hidden sm:inline">Search or press</span>
-          <span className="sm:hidden">Search</span>
+          <Search className="h-4 w-4 text-[var(--app-text-tertiary)]" />
+          <span>Search</span>
           <kbd className="hidden sm:inline-flex ml-auto items-center justify-center px-1.5 py-0.5 rounded
-            bg-white border border-stone-200 border-b-2 border-b-stone-300
-            font-mono text-[10px] text-stone-500">
+            bg-[var(--app-surface)] border border-[var(--app-border)]
+            font-mono text-[10px] text-[var(--app-text-secondary)]">
             ⌘K
           </kbd>
         </button>
@@ -97,7 +96,7 @@ export const TopNav = ({ user: userOverride, unreadCount: unreadCountOverride, o
           {account?.globalRole === "ADMIN" && (
             <Link
               to="/admin"
-              className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-stone-200 hover:border-red-300 hover:bg-red-50/50 text-stone-600 hover:text-red-700 text-xs font-medium transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-[var(--app-border)] hover:border-[var(--app-error)] hover:bg-red-50/50 text-[var(--app-text-secondary)] hover:text-[var(--app-error)] text-xs font-medium transition-colors"
               title="Open admin console"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -108,7 +107,7 @@ export const TopNav = ({ user: userOverride, unreadCount: unreadCountOverride, o
           )}
           <Link
             to="/notifications"
-            className="relative h-9 w-9 inline-flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition-colors
+            className="relative h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--app-text-secondary)] hover:text-[var(--app-text)] hover:bg-stone-100 transition-colors
               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50"
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
           >
@@ -124,7 +123,7 @@ export const TopNav = ({ user: userOverride, unreadCount: unreadCountOverride, o
             <DropdownMenuTrigger asChild>
               <button
                 className="h-8 w-8 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center
-                  ring-2 ring-transparent hover:ring-teal-200 transition-all
+                  ring-2 ring-transparent hover:ring-[var(--app-accent)] transition-all
                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 focus-visible:ring-offset-2"
                 aria-label="Open user menu"
               >

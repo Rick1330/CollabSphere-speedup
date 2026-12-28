@@ -120,9 +120,9 @@ export function ActivityFeed({ workspaceId }: ActivityFeedProps) {
         meta={
           totalCount !== undefined ? (
             <>
-              <MetaStat label="events on this page" value={events.length} />
+              <MetaStat label="events on this page" singular="event on this page" value={events.length} />
               <MetaDivider />
-              <MetaStat label="distinct contributors" value={distinctActors} />
+              <MetaStat label="distinct contributors" singular="distinct contributor" value={distinctActors} />
               <MetaDivider />
               <MetaStat label={`page ${page} of ${totalPages}`} />
             </>
