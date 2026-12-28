@@ -15,8 +15,8 @@ export interface WorkspaceTemplate {
     taskColumns: string[];
     settings: {
       submissionWorkflowEnabled: boolean;
-      supervisorReviewEnabled?: boolean;
       roleLabel: string;
+      ownerRoleLabel?: string;
     };
   };
 }

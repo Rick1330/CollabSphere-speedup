@@ -38,6 +38,7 @@ type ParsedWorkspacePreview = {
   taskColumns: string[];
   submissionWorkflowEnabled: boolean;
   roleLabel: string;
+  ownerRoleLabel: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -50,6 +51,7 @@ function parseWorkspacePreviewFromContent(content: unknown): ParsedWorkspacePrev
     taskColumns: [],
     submissionWorkflowEnabled: false,
     roleLabel: "MEMBER",
+    ownerRoleLabel: "Owner",
   };
   if (!isRecord(content)) return fallback;
 
@@ -91,6 +93,11 @@ function parseWorkspacePreviewFromContent(content: unknown): ParsedWorkspacePrev
       ? roleLabels.MEMBER.trim()
       : "MEMBER";
 
+  const ownerRoleLabel =
+    roleLabels && typeof roleLabels.OWNER === "string" && roleLabels.OWNER.trim().length > 0
+      ? roleLabels.OWNER.trim()
+      : "Owner";
+
   const submissionWorkflowEnabled =
     workspaceSettings && typeof workspaceSettings.submissionWorkflowEnabled === "boolean"
       ? workspaceSettings.submissionWorkflowEnabled
@@ -102,6 +109,7 @@ function parseWorkspacePreviewFromContent(content: unknown): ParsedWorkspacePrev
     taskColumns,
     submissionWorkflowEnabled,
     roleLabel,
+    ownerRoleLabel,
   };
 }
 
@@ -131,6 +139,7 @@ function mapWorkspaceTemplate(row: ApiTemplateRow): WorkspaceTemplate {
       settings: {
         submissionWorkflowEnabled: preview.submissionWorkflowEnabled,
         roleLabel: preview.roleLabel,
+        ownerRoleLabel: preview.ownerRoleLabel,
       },
     },
   };
@@ -164,18 +173,30 @@ export async function listDocumentTemplatesFromApi(
   }
 }
 
+async function fetchWorkspaceTemplates(
+  workspaceType: TemplateCategory,
+): Promise<WorkspaceTemplate[]> {
+  const payload = await request<unknown>(
+    `/templates?kind=workspace&category=${encodeURIComponent(workspaceType)}`,
+  );
+  const { items } = parseApiListEnvelope<ApiTemplateRow>(payload);
+  return items
+    .filter((row) => !isLegacyWorkspaceTemplateId(row.id))
+    .map(mapWorkspaceTemplate);
+}
+
 export async function listWorkspaceTemplatesFromApi(
   workspaceType: TemplateCategory,
 ): Promise<WorkspaceTemplate[]> {
   try {
-    const payload = await request<unknown>(
-      `/templates?kind=workspace&category=${encodeURIComponent(workspaceType)}`,
-    );
-    const { items } = parseApiListEnvelope<ApiTemplateRow>(payload);
-    return items
-      .filter((row) => !isLegacyWorkspaceTemplateId(row.id))
-      .map(mapWorkspaceTemplate);
+    return await fetchWorkspaceTemplates(workspaceType);
   } catch {
     return [];
   }
+}
+
+export async function listWorkspaceTemplatesStrict(
+  workspaceType: TemplateCategory,
+): Promise<WorkspaceTemplate[]> {
+  return fetchWorkspaceTemplates(workspaceType);
 }
