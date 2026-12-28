@@ -177,7 +177,7 @@ export const WorkspaceList = () => {
         variant="index"
         eyebrow="Your work"
         title="Workspaces"
-        description="Every space you can enter — owned, joined, and archived. Switch contexts anytime with ⌘W."
+        description="Every space you can enter — owned, joined, and archived."
         badges={
           state === "loaded" && workspaces.length > 0 ? (
             <CountChip

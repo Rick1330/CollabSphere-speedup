@@ -283,12 +283,17 @@ export const MemberList = ({
                 </span>
                 <MetaStat
                   label="contributors"
+                  singular="contributor"
                   value={composition.MEMBER + composition.VIEWER}
                 />
                 {invitations.length > 0 && (
                   <>
                     <MetaDivider />
-                    <MetaStat label="pending invites" value={invitations.length} />
+                    <MetaStat
+                      label="pending invites"
+                      singular="pending invite"
+                      value={invitations.length}
+                    />
                   </>
                 )}
               </>

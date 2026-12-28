@@ -1,10 +1,13 @@
-import { Plus } from "lucide-react";
-import { Link } from "react-router-dom";
 import { getGreeting } from "@/lib/format";
-import { KeyboardHint } from "@/components/shared/keyboard-hint";
+import { GetStartedChecklist } from "@/components/shared/get-started-checklist";
 import { DashboardWorkspaces } from "./dashboard-workspaces";
 import { DashboardTasks } from "./dashboard-tasks";
 import { DashboardActivity } from "./dashboard-activity";
+import { DashboardKpiBand } from "./dashboard-kpi-band";
+import { DashboardHero } from "./dashboard-hero";
+import { DashboardQuickActions } from "./dashboard-quick-actions";
+import { buildDashboardChecklist } from "./dashboard-checklist";
+import { useDashboardWorkspaces } from "./use-dashboard-workspaces";
 import { RolePanel } from "./role-panels";
 import { PendingInvitationsBanner } from "@/features/workspace/components/pending-invitations-banner";
 import { useCurrentAccount } from "@/lib/auth-session";
@@ -14,54 +17,44 @@ interface DashboardContentProps {
   user: { fullName: string };
 }
 
+const DAY_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+});
+
 export const DashboardContent = ({ user }: DashboardContentProps) => {
   const { greeting, subtitle } = getGreeting(user.fullName);
+  const today = DAY_FORMATTER.format(new Date());
   const account = useCurrentAccount();
   const sessionRole = getSessionRole(account);
 
   // Viewers can't create workspaces.
   const showCreateWorkspace = !sessionRole.isReadOnly;
 
-  return (
-    <main className="px-4 sm:px-6 lg:px-10 py-6 lg:py-10 max-w-7xl mx-auto w-full">
-      {/* Greeting */}
-      <header className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight">{greeting}</h1>
-          <p className="text-sm text-stone-500 mt-1">
-            {subtitle}
-            {account && (
-              <span className="ml-2 font-mono text-[10px] tracking-wider uppercase text-stone-400">
-                · {sessionRole.label}
-              </span>
-            )}
-          </p>
-        </div>
-        {showCreateWorkspace && (
-          <div className="flex items-center gap-2 mt-3 sm:mt-0">
-            <Link to="/workspaces/new">
-              <button
-                className="h-9 px-4 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium
-                  transition-colors duration-150 flex items-center gap-2 shadow-sm
-                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 focus-visible:ring-offset-2"
-              >
-                <Plus className="h-4 w-4" />
-                New workspace
-              </button>
-            </Link>
-          </div>
-        )}
-      </header>
+  const { workspacesState, workspaces, workspacesError, loadWorkspaces } =
+    useDashboardWorkspaces();
+  const checklist = buildDashboardChecklist(
+    workspaces,
+    workspacesState,
+    sessionRole,
+  );
+  const roleLabel = account ? sessionRole.label : undefined;
 
-      {/* Keyboard hints */}
-      <div className="hidden lg:flex items-center gap-4 mt-4 pt-4 border-t border-stone-100">
-        <span className="font-mono text-[10px] text-stone-400 tracking-wider">QUICK ACTIONS</span>
-        <div className="flex items-center gap-3">
-          <KeyboardHint keys={["⌘", "K"]} label="Command palette" />
-          <KeyboardHint keys={["⌘", "B"]} label="Toggle sidebar" />
-          <KeyboardHint keys={["⌘", "W"]} label="Switch workspace" />
-        </div>
-      </div>
+  return (
+    <main className="px-4 sm:px-6 lg:px-10 py-6 lg:py-10 max-w-[1400px] mx-auto w-full">
+      <DashboardHero
+        greeting={greeting}
+        subtitle={subtitle}
+        today={today}
+        roleLabel={roleLabel}
+        showCreateWorkspace={showCreateWorkspace}
+      />
+
+      <DashboardQuickActions showCreateWorkspace={showCreateWorkspace} />
+
+      {/* KPI band */}
+      <DashboardKpiBand state={workspacesState} workspaces={workspaces} />
 
       {/* Role-specific panel */}
       <div className="mt-6">
@@ -73,11 +66,17 @@ export const DashboardContent = ({ user }: DashboardContentProps) => {
       </div>
 
       {/* Asymmetric grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 mt-2">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 mt-6 items-start">
         <div>
-          <DashboardWorkspaces />
+          <DashboardWorkspaces
+            state={workspacesState}
+            workspaces={workspaces}
+            loadError={workspacesError}
+            onRetry={loadWorkspaces}
+          />
         </div>
-        <div className="lg:border-l lg:border-stone-100 lg:pl-8">
+        <div className="flex flex-col gap-6">
+          {checklist.show && <GetStartedChecklist items={checklist.items} />}
           <DashboardTasks />
           <DashboardActivity />
         </div>

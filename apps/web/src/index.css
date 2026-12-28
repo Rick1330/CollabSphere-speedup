@@ -38,6 +38,7 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+  --shadow-card: var(--cs-shadow-card);
 }
 
 @layer base {
@@ -100,16 +101,18 @@
     --cs-teal-whisper: rgba(13, 148, 136, 0.04);
     --cs-text-headline: #1C1917;
     --cs-text-body: #44403C;
-    --cs-text-muted: #78716C;
-    --cs-text-faint: #A8A29E;
+    --cs-text-muted: #57534E;
+    --cs-text-faint: #6F6864;
     --cs-amber: #D97706;
     --cs-sky: #0284C7;
     --cs-emerald: #059669;
     --cs-red: #DC2626;
+    --cs-shadow-card: 0 1px 2px 0 rgb(28 25 23 / 0.05), 0 1px 3px 0 rgb(28 25 23 / 0.06);
 
     /* Authenticated app — warm stone palette */
     --app-bg: #FAFAF9;
     --app-surface: #FFFFFF;
+    --app-elevated: #F5F5F4;
     --app-sidebar: #FAFAF9;
     --app-border: #E7E5E4;
     --app-border-subtle: #F5F5F4;
@@ -163,6 +166,17 @@
     --input: 180 14% 16%;
     --ring: 172 76% 50%;
 
+    /* Sidebar HSL triplets for the dark shell (wrapped by @theme inline
+       as hsl(var(--sidebar-*))). */
+    --sidebar-background: 180 22% 8%;
+    --sidebar-foreground: 165 30% 96%;
+    --sidebar-primary: 172 76% 50%;
+    --sidebar-primary-foreground: 180 30% 6%;
+    --sidebar-accent: 180 18% 14%;
+    --sidebar-accent-foreground: 165 30% 96%;
+    --sidebar-border: 180 14% 16%;
+    --sidebar-ring: 172 76% 50%;
+
     /* Warm teal-graphite surface tokens used by .app-light shells.
        Mirrors the marketing landing palette so the authenticated app feels
        like the same product, not a different theme. */
@@ -175,11 +189,15 @@
     --app-border-strong: rgba(20, 184, 166, 0.28);
     --app-text: #F0FDFA;
     --app-text-secondary: #94A3B8;
-    --app-text-tertiary: #64748B;
+    --app-text-tertiary: #94A3B8;
     --app-text-faint: #475569;
     --app-accent: #2DD4BF;
     --app-accent-hover: #14B8A6;
     --app-accent-tint: rgba(45, 212, 191, 0.10);
+    --app-success: #34D399;
+    --app-warning: #FBBF24;
+    --app-error: #F87171;
+    --app-info: #38BDF8;
     --app-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --app-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
     --app-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
@@ -197,13 +215,14 @@
     --cs-teal-faint: rgba(20, 184, 166, 0.12);
     --cs-teal-whisper: rgba(20, 184, 166, 0.05);
     --cs-text-headline: #F0FDFA;
-    --cs-text-body: #94A3B8;
-    --cs-text-muted: #64748B;
-    --cs-text-faint: #475569;
+    --cs-text-body: #B6C2D1;
+    --cs-text-muted: #94A3B8;
+    --cs-text-faint: #7C8CA3;
     --cs-amber: #F59E0B;
     --cs-sky: #0EA5E9;
     --cs-emerald: #10B981;
     --cs-red: #EF4444;
+    --cs-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.45), 0 1px 3px 0 rgb(0 0 0 / 0.35);
   }
 }
 
@@ -319,18 +338,24 @@
 }
 
 /* --- Text colors --- */
-.dark .app-light .text-stone-900,
-.dark .app-light .text-stone-800,
-.dark .app-light .text-stone-700 {
+.dark .app-light .text-stone-900 {
   color: var(--app-text) !important;
 }
-.dark .app-light .text-stone-600,
+.dark .app-light .text-stone-800 {
+  color: #DCE6F0 !important;
+}
+.dark .app-light .text-stone-700 {
+  color: #CBD5E1 !important;
+}
+.dark .app-light .text-stone-600 {
+  color: #A5B4C8 !important;
+}
 .dark .app-light .text-stone-500 {
-  color: var(--app-text-secondary) !important;
+  color: #94A3B8 !important;
 }
 .dark .app-light .text-stone-400,
 .dark .app-light .text-stone-300 {
-  color: var(--app-text-tertiary) !important;
+  color: #7C8CA3 !important;
 }
 
 /* --- Hover states --- */
@@ -699,7 +724,7 @@
 
 /* Admin "back to app" link + footer caption stay readable. */
 .dark .app-light aside[aria-label="Admin sidebar"] .text-stone-400 {
-  color: var(--app-text-tertiary) !important;
+  color: #7C8CA3 !important;
 }
 
 /* ============================================================
@@ -1668,24 +1693,3 @@
   border-radius: 2px;
 }
 
-:root {
-  --sidebar: hsl(0 0% 98%);
-  --sidebar-foreground: hsl(240 5.3% 26.1%);
-  --sidebar-primary: hsl(240 5.9% 10%);
-  --sidebar-primary-foreground: hsl(0 0% 98%);
-  --sidebar-accent: hsl(240 4.8% 95.9%);
-  --sidebar-accent-foreground: hsl(240 5.9% 10%);
-  --sidebar-border: hsl(220 13% 91%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
-}
-
-.dark {
-  --sidebar: hsl(240 5.9% 10%);
-  --sidebar-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-primary: hsl(224.3 76.3% 48%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(240 3.7% 15.9%);
-  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-border: hsl(240 3.7% 15.9%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
-}

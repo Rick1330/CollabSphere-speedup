@@ -55,7 +55,10 @@ export const DashboardTasks = () => {
   }, [load]);
 
   return (
-    <section aria-labelledby="tasks-heading">
+    <section
+      aria-labelledby="tasks-heading"
+      className="rounded-xl border border-stone-200 bg-white p-5 shadow-card"
+    >
       <div className="flex items-center justify-between mb-3">
         <h2 id="tasks-heading" className="text-sm font-semibold text-stone-900 flex items-center gap-2">
           My tasks
@@ -77,11 +80,11 @@ export const DashboardTasks = () => {
           {tasks.slice(0, 8).map((task) => (
             <TaskRow key={task.id} task={task} />
           ))}
-          {tasks.length > 8 && (
+          {tasks.length > 8 && tasks[0] && (
             <div className="pt-2 border-t border-stone-100 mt-1">
               <Link
-                to="/dashboard"
-                className="text-[12px] font-medium text-teal-600 hover:text-teal-700 transition-colors flex items-center gap-1"
+                to={`/w/${tasks[0].workspaceId}/tasks`}
+                className="text-[12px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] transition-colors flex items-center gap-1"
               >
                 View all assigned tasks
                 <ArrowRight className="h-3 w-3" />
@@ -98,14 +101,14 @@ const TaskRow = ({ task }: { task: Task }) => {
   const due = task.dueDate ? formatDueDate(task.dueDate) : null;
   return (
     <Link
-      to="/dashboard"
+      to={`/w/${task.workspaceId}/tasks/${task.id}`}
       className="group flex items-stretch gap-3 py-3 px-3 -mx-3 rounded-lg hover:bg-stone-50 transition-colors duration-150
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50"
     >
       <span className="sr-only">{task.priority} priority</span>
       <div className={cn("w-1 rounded-full flex-shrink-0", priorityBar[task.priority])} aria-hidden="true" />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-stone-900 truncate group-hover:text-teal-700 transition-colors duration-150">
+        <p className="text-sm font-medium text-stone-900 truncate group-hover:text-[var(--app-accent)] transition-colors duration-150">
           {task.title}
         </p>
         <div className="flex items-center gap-2 mt-1">

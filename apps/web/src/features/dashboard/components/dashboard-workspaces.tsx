@@ -1,40 +1,26 @@
 import { CheckSquare, FileText, Users, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SectionError } from "@/components/shared/section-error";
 import { AVATAR_COLORS, getInitials, relativeTime, fullDateTime } from "@/lib/format";
-import {
-  getDashboardWorkspaces,
-  type DashboardWorkspaceSummary,
-} from "@/api/adapters/dashboard";
+import { type DashboardWorkspaceSummary } from "@/api/adapters/dashboard";
 
 type State = "loading" | "loaded" | "empty" | "error";
 
-export const DashboardWorkspaces = () => {
-  const [state, setState] = useState<State>("loading");
-  const [workspaces, setWorkspaces] = useState<DashboardWorkspaceSummary[]>([]);
-  const [loadError, setLoadError] = useState<unknown>(undefined);
+interface DashboardWorkspacesProps {
+  state: State;
+  workspaces: DashboardWorkspaceSummary[];
+  loadError: unknown;
+  onRetry: () => void;
+}
 
-  const load = useCallback(() => {
-    setState("loading");
-    setLoadError(undefined);
-    getDashboardWorkspaces()
-      .then((data) => {
-        setWorkspaces(data);
-        setState(data.length === 0 ? "empty" : "loaded");
-      })
-      .catch((err: unknown) => {
-        setLoadError(err);
-        setState("error");
-      });
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
+export const DashboardWorkspaces = ({
+  state,
+  workspaces,
+  loadError,
+  onRetry,
+}: DashboardWorkspacesProps) => {
   return (
     <section aria-labelledby="workspaces-heading">
       <div className="flex items-center justify-between mb-4">
@@ -46,7 +32,7 @@ export const DashboardWorkspaces = () => {
         </h2>
         <Link
           to="/workspaces"
-          className="text-[13px] font-medium text-teal-600 hover:text-teal-700 transition-colors"
+          className="text-[13px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] transition-colors"
         >
           View all →
         </Link>
@@ -55,7 +41,7 @@ export const DashboardWorkspaces = () => {
       {state === "loading" && <LoadingGrid />}
       {state === "empty" && <EmptyWorkspaces />}
       {state === "error" && (
-        <SectionError sectionName="workspaces" error={loadError} onRetry={() => load()} />
+        <SectionError sectionName="workspaces" error={loadError} onRetry={onRetry} />
       )}
       {state === "loaded" && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -91,7 +77,7 @@ const WorkspaceCard = ({ workspace }: { workspace: DashboardWorkspaceSummary }) 
             {workspace.icon || getInitials(workspace.name, 2)}
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-stone-900 truncate group-hover:text-teal-700 transition-colors duration-200">
+            <h3 className="text-sm font-semibold text-stone-900 truncate group-hover:text-[var(--app-accent)] transition-colors duration-200">
               {workspace.name}
             </h3>
             <p className="text-xs text-stone-500 truncate mt-0.5">{workspace.description}</p>
@@ -110,9 +96,9 @@ const WorkspaceCard = ({ workspace }: { workspace: DashboardWorkspaceSummary }) 
       </div>
 
       <div className="flex items-center gap-4 mt-4 pt-3 border-t border-stone-100">
-        <Stat icon={FileText} value={workspace.docs} label="docs" />
-        <Stat icon={CheckSquare} value={workspace.tasks} label="tasks" />
-        <Stat icon={Users} value={workspace.memberCount} label="members" />
+        <Stat icon={FileText} value={workspace.docs} label="docs" singular="doc" />
+        <Stat icon={CheckSquare} value={workspace.tasks} label="tasks" singular="task" />
+        <Stat icon={Users} value={workspace.memberCount} label="members" singular="member" />
         <div className="flex-1" />
         <time
           dateTime={workspace.lastAccessedAt}
@@ -128,7 +114,7 @@ const WorkspaceCard = ({ workspace }: { workspace: DashboardWorkspaceSummary }) 
           {workspace.recentMembers.slice(0, 4).map((m, i) => (
             <div
               key={m.id}
-              className="h-6 w-6 rounded-full border-2 border-white flex items-center justify-center text-[9px] font-bold"
+              className="h-6 w-6 rounded-full border-2 border-[var(--app-surface)] flex items-center justify-center text-[9px] font-bold"
               style={{
                 backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length],
                 color: "white",
@@ -142,7 +128,7 @@ const WorkspaceCard = ({ workspace }: { workspace: DashboardWorkspaceSummary }) 
           ))}
           {workspace.memberCount > 4 && (
             <div
-              className="h-6 w-6 rounded-full border-2 border-white bg-stone-100 flex items-center justify-center text-[9px] font-medium text-stone-500"
+              className="h-6 w-6 rounded-full border-2 border-[var(--app-surface)] bg-stone-100 flex items-center justify-center text-[9px] font-medium text-stone-500"
               style={{ zIndex: 0 }}
               aria-hidden="true"
             >
@@ -162,15 +148,18 @@ const Stat = ({
   icon: Icon,
   value,
   label,
+  singular,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   value: number;
   label: string;
+  singular?: string;
 }) => (
   <div className="flex items-center gap-1.5">
     <Icon className="h-3.5 w-3.5 text-stone-400" />
     <span className="text-xs text-stone-500">
-      <span className="font-medium text-stone-700">{value}</span> {label}
+      <span className="font-medium text-stone-700">{value}</span>{" "}
+      {value === 1 && singular ? singular : label}
     </span>
   </div>
 );
@@ -214,9 +203,9 @@ const EmptyWorkspaces = () => (
         <Plus className="h-6 w-6 text-stone-300" />
       </div>
     </div>
-    <h3 className="text-sm font-semibold text-stone-900">Create your first workspace</h3>
+    <h3 className="text-sm font-semibold text-stone-900">You haven't joined any workspaces yet.</h3>
     <p className="text-sm text-stone-500 mt-1.5 max-w-sm mx-auto">
-      Workspaces are where your team collaborates. Create one for your project, thesis, or team — and invite your colleagues.
+      Create one or ask your team lead for an invitation.
     </p>
     <Link to="/workspaces/new">
       <button className="mt-5 h-9 px-5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium transition-colors shadow-sm flex items-center gap-2 mx-auto">

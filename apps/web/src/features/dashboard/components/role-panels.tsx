@@ -228,7 +228,7 @@ const SupervisorPanel = () => {
                       {getInitials(item.studentName, 1)}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-stone-900 truncate group-hover:text-amber-700">
+                      <p className="text-[13px] font-medium text-stone-900 truncate group-hover:text-[var(--app-warning)]">
                         {item.documentTitle}
                       </p>
                       <p className="text-[11px] text-stone-500 truncate">
@@ -315,7 +315,7 @@ const StudentPanel = () => {
                   </div>
                   <Link
                     to={`/w/${item.workspaceId}/documents/${item.documentId}`}
-                    className="text-[11px] font-medium text-teal-700 hover:text-teal-800 flex-shrink-0"
+                    className="text-[11px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] flex-shrink-0"
                   >
                     Open →
                   </Link>
@@ -352,7 +352,7 @@ const StudentPanel = () => {
                 )}
                 <Link
                   to={`/w/${recentDecision.workspaceId}/documents/${recentDecision.documentId}`}
-                  className="text-[11px] font-medium text-teal-700 hover:text-teal-800 mt-1 inline-block"
+                  className="text-[11px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent-hover)] mt-1 inline-block"
                 >
                   Open document →
                 </Link>

@@ -213,7 +213,7 @@ const Files = () => {
             }
             meta={
               <>
-                <MetaStat icon={FolderOpen} value={files.length} label="files" />
+                <MetaStat icon={FolderOpen} value={files.length} label="files" singular="file" />
                 <MetaDivider />
                 <MetaStat
                   value={formatBytes(files.reduce((a, f) => a + f.sizeBytes, 0))}
